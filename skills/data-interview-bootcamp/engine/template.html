@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a focused, no-nonsense study tool; calm, exact, encouraging.
+   IDEA: an architect's course binder: tabbed days, each lesson a drawing sheet with a live bench.
+   PICTURE: the working course player itself; runnable code benches are the centerpiece.
+   COLOUR and TYPE: white and black with concrete planes, safety yellow only on the progress bar; Hanken Grotesk + IBM Plex Mono.
+   LAYOUT: modest title, progress across the top, day tabs, lesson list left, lesson sheet right; stacks under 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededea);--muted:light-dark(#5b5b57,#a9a9a3);
+--plane:light-dark(#ececea,#262624);--plane2:light-dark(#d8d8d4,#33332f);--line:light-dark(#cfcfca,#3d3d39);
+--code:light-dark(#f6f6f3,#121211);--yellow:#ffe600;--ok:light-dark(#0b6b3a,#5fd39a);--bad:light-dark(#a3221b,#ff8a80);
+--focus:light-dark(#111,#ffe600)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+code,pre,textarea,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{padding:28px 0 18px;border-bottom:1px solid var(--line)}
+.toprow{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.sub{margin:8px 0 0;color:var(--muted);max-width:62ch}
+.meter{min-width:240px;flex:0 1 340px}
+.meter .lbl{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:6px}
+.bar{height:12px;background:var(--plane2);border-radius:2px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--yellow);transition:width .4s}
+.status{font-size:13px;color:var(--muted);margin-top:6px}
+.saverow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.saverow button,.saverow label{min-height:36px;padding:4px 12px;border-radius:4px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:600 14px/1.6 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+.saverow button.danger{border-color:var(--bad);color:var(--bad)}
+.saverow button.danger.armed{background:var(--bad);color:var(--bg)}
+.saverow input{position:absolute;width:1px;height:1px;opacity:0}
+.saverow label:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.savemsg{font-size:13px;margin-top:6px;min-height:1.2em}
+.saverow button.review{background:var(--ink);color:var(--bg)}
+.notes{margin:30px 0 0;padding:18px 20px;background:var(--plane);border-radius:6px}
+.notes h3{margin:0 0 4px}
+.notes textarea{display:block;width:100%;margin:10px 0;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);padding:12px 14px;font:15px/1.55 "Hanken Grotesk",system-ui,sans-serif;resize:vertical;min-height:110px}
+.notes label{display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px;cursor:pointer}
+.notes input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+.saved{font-size:13px;color:var(--muted)}
+.rv-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.rv-sum div{background:var(--plane);border-radius:4px;padding:12px 14px}
+.rv-sum b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.rv-sum span{font-size:13px;color:var(--muted)}
+.rv-filter{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.rv-filter button{min-height:40px;padding:6px 14px;border-radius:4px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font-weight:600}
+.rv-filter button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rv-item{border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin:12px 0}
+.rv-item h3{margin:0 0 6px;font-size:19px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rv-item h3 button{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:3px;background:var(--plane2)}
+.tag.weak{background:var(--bad);color:var(--bg)}
+.rv-note{white-space:pre-wrap;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin:8px 0;font-size:15px}
+.rv-item ul{margin:6px 0 0;padding-left:20px;font-size:15px}
+@media(max-width:600px){.rv-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0 0}
+.day{background:var(--plane);border:0;text-align:left;padding:16px 18px;border-radius:4px;color:var(--ink);min-height:44px;border-bottom:3px solid transparent}
+.day[aria-current=true]{background:var(--plane2);border-bottom-color:var(--ink)}
+.day b{display:block;font-size:20px;line-height:1.2}
+.day span{display:block;font-size:14px;color:var(--muted)}
+.day small{display:block;font-size:13px;margin-top:6px;color:var(--muted)}
+main{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;padding:28px 0 64px}
+nav.lessons ol{list-style:none;margin:0;padding:0;position:sticky;top:16px}
+nav.lessons li button{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:10px 8px;border-radius:4px;color:var(--ink);min-height:44px}
+nav.lessons li button[aria-current=true]{background:var(--plane)}
+nav.lessons .tick{flex:none;width:20px;height:20px;border:1.5px solid var(--muted);border-radius:50%;margin-top:3px;display:grid;place-items:center;font-size:12px}
+nav.lessons .done .tick{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+nav.lessons .t{display:block;font-weight:500;line-height:1.3}
+nav.lessons .m{display:block;font-size:13px;color:var(--muted)}
+.goal{font-size:14px;color:var(--muted);margin:0 0 10px 8px}
+article h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.meta{color:var(--muted);font-size:14px;margin:0 0 18px}
+.lead{font-size:18px;max-width:68ch}
+article p,article li{max-width:70ch}
+pre{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:14px 16px;overflow-x:auto;font-size:14px;line-height:1.55}
+code{font-size:.92em;overflow-wrap:anywhere}
+pre code{overflow-wrap:normal;font-size:inherit}
+.analogy{background:var(--plane);border-radius:4px;padding:14px 18px;margin:18px 0;max-width:72ch}
+.small{font-size:14px;color:var(--muted)}
+.tables{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 0 16px;padding:4px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--plane)}
+.scroll{overflow-x:auto}
+.cell{border:1px solid var(--line);border-radius:6px;margin:26px 0;overflow:hidden}
+.cell header{background:var(--plane);padding:12px 16px}
+.cell header b{display:block;font-size:17px}
+.cell header p{margin:4px 0 0;font-size:15px}
+.cell .kind{font-size:12px;color:var(--muted);font-weight:600}
+.example{padding:12px 16px 4px;border-top:1px solid var(--line)}
+.example>b{font-size:14px}
+.example pre{margin:6px 0 8px;white-space:pre-wrap;word-break:break-word}
+.example .arrow{color:var(--ok);font-weight:600}
+.example table{margin:6px 0 8px}
+.example details{margin:4px 0 10px}
+.example summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center}
+.example details h4{margin:10px 0 0;font-size:14px}
+.cell textarea{display:block;width:100%;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--code);color:var(--ink);padding:14px 16px;font-size:14px;line-height:1.55;resize:vertical;tab-size:4;min-height:120px}
+.cell .CodeMirror{height:auto;min-height:150px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--code);color:var(--ink);font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:14px;line-height:1.55;font-variant-ligatures:none}
+.cell .CodeMirror-scroll{min-height:150px}
+.cell .CodeMirror-gutters{background:var(--plane);border-right:1px solid var(--line)}
+.cell .CodeMirror-linenumber{color:var(--muted);padding:0 8px 0 4px}
+.cell .CodeMirror-cursor{border-left:2px solid var(--ink)}
+.cell .CodeMirror-selected,.cell .CodeMirror-focused .CodeMirror-selected{background:light-dark(#d7e3ff,#33415c)}
+.cell .CodeMirror-matchingbracket{color:var(--ok)!important;font-weight:600;text-decoration:underline}
+.cm-s-default .cm-keyword{color:light-dark(#7a1fa2,#d7a6ff)}.cm-s-default .cm-string{color:light-dark(#0b6b3a,#8fe0b0)}
+.cm-s-default .cm-comment{color:light-dark(#6b6b66,#9a9a94);font-style:italic}.cm-s-default .cm-number{color:light-dark(#9c4a00,#ffb870)}
+.cm-s-default .cm-builtin,.cm-s-default .cm-def{color:light-dark(#1f4fbf,#8ab4ff)}.cm-s-default .cm-variable,.cm-s-default .cm-variable-2,.cm-s-default .cm-property{color:var(--ink)}
+.cm-s-default .cm-operator{color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+.tools button{min-height:40px;padding:6px 14px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;font-size:15px}
+.tools button.ghost,.timer button.ghost{background:transparent;color:var(--ink)}
+.tools .key{margin-left:auto;align-self:center;font-size:13px;color:var(--muted)}
+.out{padding:0 16px 14px}
+.out pre{margin:0;max-height:340px;overflow:auto;white-space:pre-wrap}
+.out .err{color:var(--bad)}
+.checks-list{list-style:none;padding:0;margin:8px 0 0}
+.checks-list li{padding:4px 0;font-size:15px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.reveal{margin:0 16px 14px;padding:12px 14px;background:var(--plane);border-radius:4px}
+.reveal pre{margin:8px 0 0;background:var(--code)}
+.quiz{margin:28px 0;border-top:1px solid var(--line);padding-top:8px}
+.q{margin:18px 0}
+.q p{font-weight:600;margin:0 0 8px}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;background:var(--bg);border:1.5px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:4px;min-height:44px}
+.opts button.right{border-color:var(--ok);color:var(--ok);font-weight:600}
+.opts button.wrong{border-color:var(--bad);color:var(--bad)}
+.why{font-size:15px;margin:8px 0 0;color:var(--muted)}
+.finish{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:34px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.finish button{min-height:44px;padding:8px 18px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.finish button.ghost{background:transparent;color:var(--ink)}
+.timer{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--plane);padding:14px 18px;border-radius:4px;margin:16px 0}
+.timer #tclock{font:600 clamp(34px,6vw,52px)/1 "IBM Plex Mono",monospace;font-variant-ligatures:none;margin-right:8px;font-variant-numeric:tabular-nums}
+.timer button{min-height:44px;padding:8px 16px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.timer.up #tclock{color:var(--bad)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);gap:18px}nav.lessons ol{position:static;display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}nav.lessons li{flex:none;width:210px}.goal{display:none}}
+@media(max-width:600px){.days{grid-template-columns:minmax(0,1fr)}.tools .key{display:none}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="toprow">
+    <div>
+      <h1>__TITLE__</h1>
+      <p class="sub">__SUBTITLE__</p>
+    </div>
+    <div class="meter">
+      <div class="lbl"><span>Course progress</span><span id="pct">0%</span></div>
+      <div class="bar" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barwrap"><i id="bar"></i></div>
+      <div class="status" id="pystatus">Python loads the first time you press Run.</div>
+      <div class="saverow" aria-label="Saved progress">
+        <button type="button" id="exportBtn">Export progress</button>
+        <label>Import progress<input type="file" id="importFile" accept=".json,application/json"></label>
+        <button type="button" id="resetBtn" class="danger">Clean up</button>
+        <button type="button" id="reviewBtn" class="review">Review my notes</button>
+      </div>
+      <div class="savemsg" id="savemsg" role="status"></div>
+    </div>
+  </div>
+  <div class="days" id="days"></div>
+</div></header>
+<div class="wrap">
+<main>
+  <nav class="lessons" aria-label="Lessons"><p class="goal" id="goal"></p><ol id="nav"></ol></nav>
+  <article id="lesson" aria-live="polite"></article>
+</main>
+</div>
+<script id="course" type="application/json">__COURSE__</script>
+<script>
+{
+const C = JSON.parse(document.getElementById('course').textContent);
+const DAYS = C.days, SEED = C.seed, PRACTICE = C.practice || {}, SQLCOMPAT = C.sqlcompat || '';
+const LESSONS = DAYS.flatMap(d => d.lessons.map(l => ({...l, day: d.id})));
+const KEY = C.key || 'data-interview-bootcamp-v1';
+let S = {done:{}, code:{}, passed:{}, quiz:{}, notes:{}, weak:{}, struggle:{}};
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
+for (const k of ['notes', 'weak', 'struggle']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
+const strug = id => (S.struggle[id] = S.struggle[id] || {hint: false, solution: false, fails: 0});
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const statusEl = $('pystatus');
+
+/* ---------- Python runtime (Pyodide), loaded on first Run ---------- */
+const PYO = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+let pyP = null, sqliteP = null, pandasP = null;
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not download Python')); document.head.appendChild(s); }); }
+function timeout(p, ms, msg){ let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(msg)), ms); })]).finally(() => clearTimeout(t)); }
+function getPy(){
+  if (!pyP) {
+    const t0 = Date.now();
+    const tick = setInterval(() => { statusEl.textContent = `Loading Python, first time only: ${Math.round((Date.now() - t0) / 1000)}s (usually 10 to 40s)...`; }, 1000);
+    const load = loadScript(PYO + 'pyodide.js').then(() => window.loadPyodide({indexURL: PYO}));
+    pyP = timeout(load, 90000, 'Python took longer than 90 seconds to load. Check your connection and press Run again. If it keeps failing, run the course locally with serve.command (see the README), or use Hint and Solution.')
+      .then(py => { clearInterval(tick); statusEl.textContent = 'Python is ready.'; return py; })
+      .catch(err => { clearInterval(tick); pyP = null; statusEl.textContent = 'Python could not load. Press Run to try again; hints and solutions still work.'; throw err; });
+  }
+  return pyP;
+}
+async function withPkg(py, kind){
+  if (kind === 'sql') { if (!sqliteP) { statusEl.textContent = 'Loading SQLite...'; sqliteP = timeout(py.loadPackage('sqlite3'), 90000, 'SQLite took too long to load. Press Run to try again.').catch(e => { sqliteP = null; throw e; }).then(() => { statusEl.textContent = 'Python and SQLite are ready.'; }); } await sqliteP; }
+  if (kind === 'pd') { if (!pandasP) { statusEl.textContent = 'Loading pandas (first time only, about 20 seconds)...'; pandasP = timeout(py.loadPackage('pandas'), 120000, 'pandas took too long to load. Press Run to try again.').catch(e => { pandasP = null; throw e; }).then(() => { statusEl.textContent = 'Python and pandas are ready.'; }); } await pandasP; }
+}
+const HARNESS = `
+_res = []
+def check(label, got, want):
+    try:
+        ok = bool(got == want)
+    except Exception:
+        ok = False
+    _res.append({"label": label, "ok": ok, "got": repr(got)[:160], "want": repr(want)[:160]})
+`;
+const SQLRUN = `
+import sqlite3, json
+def _run(q):
+    con = sqlite3.connect(':memory:')
+    con.executescript(_seed)
+    _register(con)
+    cur = _run_query(con, q)
+    cols = [d[0] for d in cur.description] if cur.description else []
+    rows = [list(r) for r in cur.fetchall()]
+    return json.dumps({"cols": cols, "rows": rows})
+`;
+function cleanErr(e){
+  const msg = String(e && e.message || e);
+  const lines = msg.trim().split('\n').filter(l => !/File "<exec>"|pyodide|_pyodide|^Traceback|^\s+\^+\s*$/.test(l) || /line \d+/.test(l));
+  return lines.slice(-4).join('\n');
+}
+async function runPython(code, kind, tests){
+  const py = await getPy();
+  await withPkg(py, kind);
+  const out = [];
+  py.setStdout({batched: s => out.push(s)}); py.setStderr({batched: s => out.push(s)});
+  const ns = py.globals.get('dict')();
+  try {
+    await py.runPythonAsync(HARNESS, {globals: ns});
+    await py.runPythonAsync(code, {globals: ns});
+    let checks = null, testErr = null;
+    if (tests) {
+      try { await py.runPythonAsync(tests, {globals: ns}); }
+      catch (e) { testErr = cleanErr(e); }
+      checks = JSON.parse(py.runPython('import json\njson.dumps(_res)', {globals: ns}));
+    }
+    return {out: out.join('\n'), checks, testErr};
+  } finally { ns.destroy(); }
+}
+async function runSql(query){
+  const py = await getPy();
+  await withPkg(py, 'sql');
+  const ns = py.globals.get('dict')();
+  try {
+    ns.set('_seed', SEED); ns.set('_q', query);
+    await py.runPythonAsync(SQLCOMPAT, {globals: ns});
+    await py.runPythonAsync(SQLRUN, {globals: ns});
+    return JSON.parse(py.runPython('_run(_q)', {globals: ns}));
+  } finally { ns.destroy(); }
+}
+const norm = rows => rows.map(r => JSON.stringify(r.map(v => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v))).sort();
+function sameResult(a, b){
+  if (a.cols.length !== b.cols.length || a.rows.length !== b.rows.length) return false;
+  const x = norm(a.rows), y = norm(b.rows);
+  return x.every((v, i) => v === y[i]);
+}
+function tableHtml(r){
+  if (!r.cols.length) return '<p class="small">Query ran. No rows returned.</p>';
+  const rows = r.rows.slice(0, 50);
+  return `<div class="scroll"><table><thead><tr>${r.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(v => `<td class="mono">${v === null ? '<span class="small">NULL</span>' : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${r.rows.length > 50 ? `<p class="small">Showing 50 of ${r.rows.length} rows.</p>` : ''}`;
+}
+
+/* ---------- code editor (CodeMirror), plain textarea fallback ---------- */
+const CM_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/';
+const EDITORS = {};
+let cmReady = false;
+(async () => {
+  try {
+    await loadScript(CM_BASE + 'codemirror.min.js');
+    for (const f of ['mode/python/python.min.js', 'mode/sql/sql.min.js', 'addon/edit/matchbrackets.min.js', 'addon/edit/closebrackets.min.js', 'addon/comment/comment.min.js']) await loadScript(CM_BASE + f);
+    cmReady = true;
+    upgradeEditors();
+  } catch (e) { /* keep plain textareas */ }
+})();
+function upgradeEditors(){
+  if (!cmReady || !window.CodeMirror) return;
+  document.querySelectorAll('.cell').forEach(el => {
+    const id = el.dataset.cell;
+    if (EDITORS[id] && document.body.contains(EDITORS[id].getWrapperElement())) return;
+    const ta = el.querySelector('textarea');
+    const c = current.cells.find(x => x.id === id);
+    const cm = window.CodeMirror.fromTextArea(ta, {
+      mode: c.kind === 'sql' ? 'text/x-sqlite' : 'python',
+      lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, smartIndent: true,
+      matchBrackets: true, autoCloseBrackets: true, viewportMargin: Infinity, lineWrapping: false,
+      extraKeys: {
+        'Tab': ed => ed.somethingSelected() ? ed.indentSelection('add') : ed.replaceSelection('    ', 'end'),
+        'Shift-Tab': ed => ed.indentSelection('subtract'),
+        'Ctrl-Enter': () => act(el, 'run'), 'Cmd-Enter': () => act(el, 'run'),
+        'Ctrl-/': ed => ed.toggleComment({indent: true}), 'Cmd-/': ed => ed.toggleComment({indent: true})
+      }
+    });
+    cm.on('change', ed => { S.code[id] = ed.getValue(); save(); });
+    EDITORS[id] = cm;
+  });
+}
+const getCode = el => { const cm = EDITORS[el.dataset.cell]; return cm && document.body.contains(cm.getWrapperElement()) ? cm.getValue() : el.querySelector('textarea').value; };
+const setCode = (el, v) => { const cm = EDITORS[el.dataset.cell]; if (cm && document.body.contains(cm.getWrapperElement())) cm.setValue(v); else el.querySelector('textarea').value = v; };
+
+/* ---------- rendering ---------- */
+let current = null;
+function pct(){
+  const total = LESSONS.length, done = LESSONS.filter(l => S.done[l.id]).length;
+  const p = Math.round(done / total * 100);
+  $('pct').textContent = `${p}% · ${done} of ${total} lessons`;
+  $('bar').style.width = p + '%';
+  $('barwrap').setAttribute('aria-valuenow', p);
+}
+function renderDays(){
+  $('days').innerHTML = DAYS.map(d => {
+    const n = d.lessons.length, k = d.lessons.filter(l => S.done[l.id]).length;
+    const mins = d.lessons.reduce((a, l) => a + l.mins, 0);
+    return `<button type="button" class="day" data-day="${d.id}" aria-current="${current && current.day === d.id}"><b>${esc(d.title)}</b><span>${esc(d.theme)}</span><small>${k} of ${n} lessons · about ${Math.round(mins / 60 * 2) / 2} hours</small></button>`;
+  }).join('');
+}
+function renderNav(){
+  const day = DAYS.find(d => d.id === current.day);
+  $('goal').textContent = 'Goal: ' + day.goal;
+  $('nav').innerHTML = day.lessons.map(l => `<li class="${S.done[l.id] ? 'done' : ''}"><button type="button" data-go="${l.id}" aria-current="${l.id === current.id}"><span class="tick" aria-hidden="true">${S.done[l.id] ? '✓' : ''}</span><span><span class="t">${esc(l.title)}</span><span class="m">${l.mins} min${S.done[l.id] ? ' · done' : ''}</span></span></button></li>`).join('');
+}
+function exampleHtml(c){
+  if (c.examples && c.examples.length) {
+    return `<div class="example"><b>Example</b><pre>${c.examples.map(([call, out]) => `${esc(call)}\n<span class="arrow">→</span> ${esc(out)}`).join('\n\n')}</pre>${c.example_note ? `<p class="small">${esc(c.example_note)}</p>` : ''}</div>`;
+  }
+  if (c.example_output) {
+    return `<div class="example"><b>Expected output when you run the finished code</b><pre>${esc(c.example_output)}</pre></div>`;
+  }
+  if (c.expected) {
+    return `<div class="example"><b>Expected output</b>${tableHtml(c.expected)}<details><summary>See the practice data these queries run on</summary>${Object.entries(PRACTICE).map(([name, t]) => `<h4>${esc(name)}</h4>${tableHtml(t)}`).join('')}</details></div>`;
+  }
+  return '';
+}
+function cellHtml(c){
+  const kindName = {py: 'Python', pd: 'pandas', sql: 'SQL (Redshift)'}[c.kind];
+  const checkable = !!(c.tests || (c.kind === 'sql' && c.solution));
+  const code = S.code[c.id] ?? c.starter;
+  const rows = Math.max(6, Math.min(22, code.split('\n').length + 1));
+  return `<section class="cell" data-cell="${c.id}">
+    <header><span class="kind">${kindName}${S.passed[c.id] ? ' · <span class="ok">passed</span>' : ''}</span><b>${esc(c.title)}</b>${c.prompt ? `<p>${esc(c.prompt)}</p>` : ''}</header>
+    ${exampleHtml(c)}
+    <textarea spellcheck="false" autocapitalize="off" autocomplete="off" rows="${rows}" aria-label="${esc(c.title)} code"></textarea>
+    <div class="tools">
+      <button type="button" data-act="run">Run</button>
+      ${checkable ? '<button type="button" data-act="check">Check</button>' : ''}
+      ${c.hint ? '<button type="button" class="ghost" data-act="hint">Hint</button>' : ''}
+      ${c.solution ? '<button type="button" class="ghost" data-act="sol">Solution</button>' : ''}
+      <button type="button" class="ghost" data-act="reset">Reset</button>
+      <span class="key">Ctrl + Enter runs · Tab / Shift + Tab indents · Cmd + Z undoes · Cmd + / comments</span>
+    </div>
+    <div class="extra"></div>
+    <div class="out"></div>
+  </section>`;
+}
+function quizHtml(l){
+  if (!l.quiz.length) return '';
+  return `<section class="quiz"><h3>Quick check</h3>${l.quiz.map((q, i) => {
+    const key = l.id + ':' + i, picked = S.quiz[key];
+    return `<div class="q" data-q="${key}"><p>${esc(q.q)}</p><div class="opts">${q.options.map((o, j) => {
+      let cls = '';
+      if (picked !== undefined) { if (j === q.answer) cls = 'right'; else if (j === picked) cls = 'wrong'; }
+      return `<button type="button" class="${cls}" data-pick="${j}">${esc(o)}</button>`;
+    }).join('')}</div>${picked !== undefined ? `<p class="why">${picked === q.answer ? 'Correct. ' : 'Not quite. '}${esc(q.why)}</p>` : ''}</div>`;
+  }).join('')}</section>`;
+}
+function renderLesson(id){
+  current = LESSONS.find(l => l.id === id) || LESSONS[0];
+  const i = LESSONS.indexOf(current), next = LESSONS[i + 1], prev = LESSONS[i - 1];
+  const day = DAYS.find(d => d.id === current.day);
+  $('lesson').innerHTML = `<h2>${esc(current.title)}</h2>
+    <p class="meta">${esc(day.title)} · ${esc(day.theme)} · about ${current.mins} minutes</p>
+    ${current.body}
+    ${current.cells.map(cellHtml).join('')}
+    ${quizHtml(current)}
+    <section class="notes">
+      <h3>My notes</h3>
+      <p class="small">Built-in functions you didn't know, mistakes you made, anything to review later. Saved as you type.</p>
+      <textarea id="noteBox" aria-label="My notes for this lesson" placeholder="e.g. dict.get(k, 0) returns 0 when the key is missing. I forgot sorted() takes key=..."></textarea>
+      <label><input type="checkbox" id="weakBox"> Mark this lesson as a weak spot to review</label>
+      <span class="saved" id="noteSaved"></span>
+    </section>
+    <div class="finish">
+      <button type="button" data-act="done">${S.done[current.id] ? 'Done ✓ (click to undo)' : 'Mark lesson done'}</button>
+      ${next ? `<button type="button" class="ghost" data-go="${next.id}">Next: ${esc(next.title)}</button>` : ''}
+      ${!next || next.day !== current.day ? `<button type="button" class="ghost" data-go="review">End of ${esc(day.title)}: review my notes</button>` : ''}
+      ${prev ? `<button type="button" class="ghost" data-go="${prev.id}">Back</button>` : ''}
+    </div>`;
+  document.querySelectorAll('.cell').forEach(el => {
+    const c = current.cells.find(x => x.id === el.dataset.cell);
+    el.querySelector('textarea').value = S.code[c.id] ?? c.starter;
+  });
+  if (current.id === 'd3-mock') bindTimer();
+  upgradeEditors();
+  $('noteBox').value = S.notes[current.id] || '';
+  $('weakBox').checked = !!S.weak[current.id];
+  renderDays(); renderNav(); pct();
+}
+
+/* ---------- cell actions ---------- */
+async function act(cellEl, action){
+  const c = current.cells.find(x => x.id === cellEl.dataset.cell);
+  const out = cellEl.querySelector('.out'), extra = cellEl.querySelector('.extra');
+  const code = getCode(cellEl);
+  if (action === 'hint') { strug(c.id).hint = true; save(); extra.innerHTML = `<div class="reveal"><b>Hint.</b> ${esc(c.hint)}</div>`; return; }
+  if (action === 'sol') { strug(c.id).solution = true; save(); extra.innerHTML = `<div class="reveal"><b>Solution.</b> Read it, close it, then retype it from memory.<pre><code>${esc(c.solution)}</code></pre></div>`; return; }
+  if (action === 'reset') { setCode(cellEl, c.starter); delete S.code[c.id]; save(); out.innerHTML = ''; extra.innerHTML = ''; return; }
+  S.code[c.id] = code; save();
+  out.innerHTML = pyP ? '<p class="small">Running...</p>' : '<p class="small">Running... The first run downloads Python, so watch the status line at the top.</p>';
+  try {
+    if (c.kind === 'sql') {
+      const mine = await runSql(code);
+      let html = tableHtml(mine);
+      if (action === 'check') {
+        const want = await runSql(c.solution);
+        const ok = sameResult(mine, want);
+        html = `<p class="${ok ? 'ok' : 'bad'}">${ok ? 'Correct: your result matches the expected rows (any order).' : 'Not yet: your rows differ from the expected result.'}</p>` + html;
+        if (!ok) html += `<p class="small">Expected:</p>` + tableHtml(want);
+        if (ok) markPassed(c.id); else { strug(c.id).fails++; save(); }
+      }
+      out.innerHTML = html;
+    } else {
+      const r = await runPython(code, c.kind, action === 'check' ? c.tests : null);
+      let html = r.out ? `<pre>${esc(r.out)}</pre>` : (action === 'run' ? '<p class="small">Ran with no output. Add print() to see values.</p>' : '');
+      if (r.checks) {
+        const all = r.checks.length && r.checks.every(x => x.ok) && !r.testErr;
+        html = `<p class="${all ? 'ok' : 'bad'}">${all ? 'All checks passed.' : 'Some checks failed.'}</p><ul class="checks-list">${r.checks.map(x => `<li><span class="${x.ok ? 'ok' : 'bad'}">${x.ok ? 'Pass' : 'Fail'}</span> ${esc(x.label)}${x.ok ? '' : ` <span class="small">got ${esc(x.got)}, expected ${esc(x.want)}</span>`}</li>`).join('')}</ul>${r.testErr ? `<pre class="err">${esc(r.testErr)}</pre>` : ''}` + html;
+        if (all) markPassed(c.id); else { strug(c.id).fails++; save(); }
+      }
+      out.innerHTML = html;
+    }
+  } catch (e) {
+    out.innerHTML = `<pre class="err">${esc(cleanErr(e))}</pre>`;
+  }
+}
+function markPassed(id){
+  S.passed[id] = true;
+  const checkable = current.cells.filter(c => c.tests || (c.kind === 'sql' && c.solution));
+  if (checkable.length && checkable.every(c => S.passed[c.id])) S.done[current.id] = true;
+  save(); renderNav(); renderDays(); pct();
+  const btn = document.querySelector('.finish [data-act=done]');
+  if (btn && S.done[current.id]) btn.textContent = 'Done ✓ (click to undo)';
+  const k = document.querySelector(`.cell[data-cell="${id}"] .kind`);
+  if (k && !k.querySelector('.ok')) k.insertAdjacentHTML('beforeend', ' · <span class="ok">passed</span>');
+}
+
+/* ---------- mock timer ---------- */
+let tId = null, tLeft = 1500;
+function fmt(s){ const m = Math.floor(Math.abs(s) / 60), r = Math.abs(s) % 60; return (s < 0 ? '+' : '') + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0'); }
+function bindTimer(){
+  const clock = $('tclock'), box = $('timer');
+  clock.textContent = fmt(tLeft);
+  $('tstart').onclick = () => {
+    if (tId) { clearInterval(tId); tId = null; $('tstart').textContent = 'Resume'; return; }
+    $('tstart').textContent = 'Pause';
+    tId = setInterval(() => { tLeft--; const cl = $('tclock'); if (!cl) { clearInterval(tId); tId = null; return; } cl.textContent = fmt(tLeft); $('timer').classList.toggle('up', tLeft <= 0); }, 1000);
+  };
+  $('treset').onclick = () => { clearInterval(tId); tId = null; tLeft = 1500; clock.textContent = fmt(tLeft); box.classList.remove('up'); $('tstart').textContent = 'Start 25 min'; };
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { location.hash = go.dataset.go; return; }
+  const dayBtn = e.target.closest('[data-day]');
+  if (dayBtn) { const d = DAYS.find(x => x.id === dayBtn.dataset.day); const first = d.lessons.find(l => !S.done[l.id]) || d.lessons[0]; location.hash = first.id; return; }
+  const a = e.target.closest('[data-act]');
+  if (a) {
+    if (a.dataset.act === 'done') { S.done[current.id] = !S.done[current.id]; save(); a.textContent = S.done[current.id] ? 'Done ✓ (click to undo)' : 'Mark lesson done'; renderNav(); renderDays(); pct(); return; }
+    const cell = a.closest('.cell'); if (cell) act(cell, a.dataset.act);
+    return;
+  }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { const qEl = pick.closest('[data-q]'); S.quiz[qEl.dataset.q] = Number(pick.dataset.pick); save(); const sec = document.querySelector('.quiz'); if (sec) sec.outerHTML = quizHtml(current); }
+});
+document.addEventListener('keydown', e => {
+  const ta = e.target.closest && e.target.closest('.cell textarea');
+  if (!ta || ta.closest('.CodeMirror')) return;
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); if (!document.execCommand('insertText', false, '    ')) { const s = ta.selectionStart, en = ta.selectionEnd; ta.setRangeText('    ', s, en, 'end'); } }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); act(ta.closest('.cell'), 'run'); }
+});
+document.addEventListener('input', e => { const ta = e.target.closest && e.target.closest('.cell textarea'); if (ta && !ta.closest('.CodeMirror')) { S.code[ta.closest('.cell').dataset.cell] = ta.value; save(); } });
+/* ---------- notes and review ---------- */
+let noteTimer = null;
+document.addEventListener('input', e => {
+  if (e.target.id === 'noteBox') {
+    const v = e.target.value;
+    if (v.trim()) S.notes[current.id] = v; else delete S.notes[current.id];
+    save(); clearTimeout(noteTimer); $('noteSaved').textContent = 'Saved.';
+    noteTimer = setTimeout(() => { const el = $('noteSaved'); if (el) el.textContent = ''; }, 1500);
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'weakBox') { if (e.target.checked) S.weak[current.id] = true; else delete S.weak[current.id]; save(); }
+});
+function reviewData(dayId){
+  return LESSONS.filter(l => dayId === 'all' || l.day === dayId).map(l => {
+    const signals = [];
+    for (const c of l.cells) {
+      const t = S.struggle[c.id];
+      if (!t) continue;
+      const bits = [];
+      if (t.solution) bits.push('opened the solution');
+      else if (t.hint) bits.push('needed the hint');
+      if (t.fails) bits.push(`Check failed ${t.fails} time${t.fails > 1 ? 's' : ''}${S.passed[c.id] ? ' before passing' : ', not passed yet'}`);
+      if (bits.length) signals.push({title: c.title.replace(/^Exercise: /, ''), text: bits.join('; '), score: (t.solution ? 3 : t.hint ? 1 : 0) + Math.min(t.fails, 5)});
+    }
+    const missed = l.quiz.map((q, i) => ({q, p: S.quiz[l.id + ':' + i]})).filter(x => x.p !== undefined && x.p !== x.q.answer);
+    for (const m of missed) signals.push({title: 'Quiz', text: 'Missed: ' + m.q.q, score: 1});
+    const note = S.notes[l.id] || '';
+    const weak = !!S.weak[l.id];
+    const score = (weak ? 10 : 0) + signals.reduce((a, x) => a + x.score, 0);
+    return {l, note, weak, signals, score};
+  }).filter(x => x.note || x.weak || x.signals.length).sort((a, b) => b.score - a.score);
+}
+let rvDay = 'all';
+function renderReview(){
+  if (!current) current = LESSONS[0];
+  const items = reviewData(rvDay);
+  const all = reviewData('all');
+  const nNotes = all.filter(x => x.note).length, nWeak = all.filter(x => x.weak).length;
+  const nSol = Object.values(S.struggle).filter(t => t.solution).length;
+  const nFail = Object.values(S.struggle).reduce((a, t) => a + (t.fails || 0), 0);
+  $('lesson').innerHTML = `<h2>Review my notes</h2>
+    <p class="meta">Your notes, flagged weak spots, and where the exercises pushed back. Weakest first.</p>
+    <div class="rv-sum"><div><b>${nNotes}</b><span>lessons with notes</span></div><div><b>${nWeak}</b><span>flagged weak spots</span></div><div><b>${nSol}</b><span>solutions opened</span></div><div><b>${nFail}</b><span>failed checks</span></div></div>
+    <div class="rv-filter">${[['all', 'All days'], ...DAYS.map(d => [d.id, d.title])].map(([id, t]) => `<button type="button" data-rv="${id}" aria-pressed="${rvDay === id}">${esc(t)}</button>`).join('')}
+      <button type="button" id="copyNotes">Copy all notes</button></div>
+    <p class="savemsg" id="copyMsg" role="status"></p>
+    ${items.length ? items.map(x => `<div class="rv-item"><h3><button type="button" data-go="${x.l.id}">${esc(x.l.title)}</button><span class="tag">${esc(DAYS.find(d => d.id === x.l.day).title)}</span>${x.weak ? '<span class="tag weak">Weak spot</span>' : ''}</h3>
+      ${x.note ? `<div class="rv-note">${esc(x.note)}</div>` : ''}
+      ${x.signals.length ? `<ul>${x.signals.map(sg => `<li><b>${esc(sg.title)}:</b> ${esc(sg.text)}</li>`).join('')}</ul>` : ''}
+      <p class="small">Review tip: redo ${x.signals.length ? 'these exercises' : 'this lesson'} from a blank editor before reading your notes.</p></div>`).join('')
+      : `<p>Nothing here yet${rvDay === 'all' ? '' : ' for this day'}. As you study, write notes at the bottom of each lesson or flag a weak spot. Hints, solutions and failed checks show up here automatically.</p>`}`;
+  $('copyNotes').onclick = () => {
+    const text = reviewData('all').map(x => `## ${x.l.title} (${DAYS.find(d => d.id === x.l.day).title})${x.weak ? ' [weak spot]' : ''}\n${x.note ? x.note + '\n' : ''}${x.signals.map(sg => '- ' + sg.title + ': ' + sg.text).join('\n')}`).join('\n\n');
+    const m = $('copyMsg');
+    if (!text) { m.textContent = 'No notes to copy yet.'; return; }
+    navigator.clipboard.writeText(text).then(() => { m.textContent = 'Copied. Paste it anywhere, for example into your notes app.'; }, () => { m.textContent = 'Copy was blocked in this window. Run the course locally and try again.'; });
+  };
+  document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { rvDay = b.dataset.rv; renderReview(); });
+  renderDays(); renderNav(); pct();
+}
+$('reviewBtn').addEventListener('click', () => { location.hash = 'review'; });
+
+/* ---------- export / import / clean up ---------- */
+const msg = t => { $('savemsg').textContent = t; };
+$('exportBtn').addEventListener('click', () => {
+  const data = JSON.stringify({app: 'data-interview-bootcamp', version: 1, exportedAt: new Date().toISOString(), progress: S}, null, 2);
+  try {
+    const url = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'bootcamp-progress-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const done = LESSONS.filter(l => S.done[l.id]).length;
+    msg(`Exported ${done} finished lessons and your saved code. The file is in your Downloads folder.`);
+  } catch (e) { msg('Export did not work in this window. Run the course locally with serve.command and try again.'); }
+});
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const obj = JSON.parse(await f.text());
+    const p = obj && obj.app === 'data-interview-bootcamp' ? obj.progress : null;
+    if (!p || typeof p !== 'object' || typeof p.done !== 'object' || typeof p.code !== 'object') throw new Error('bad');
+    S = {done: p.done || {}, code: p.code || {}, passed: p.passed || {}, quiz: p.quiz || {}, notes: p.notes || {}, weak: p.weak || {}, struggle: p.struggle || {}};
+    save(); renderLesson(current.id);
+    msg(`Imported progress from ${f.name}: ${LESSONS.filter(l => S.done[l.id]).length} finished lessons.`);
+  } catch (err) { msg('That file is not a progress export from this course. Nothing was changed.'); }
+});
+let armTimer = null;
+$('resetBtn').addEventListener('click', () => {
+  const b = $('resetBtn');
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b.textContent = 'Click again to erase all progress';
+    msg('This erases your finished lessons, saved code, quiz answers and notes. Export first if you want a backup.');
+    armTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = 'Clean up'; msg(''); }, 6000);
+    return;
+  }
+  clearTimeout(armTimer);
+  S = {done: {}, code: {}, passed: {}, quiz: {}, notes: {}, weak: {}, struggle: {}};
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  b.classList.remove('armed'); b.textContent = 'Clean up';
+  renderLesson(LESSONS[0].id); location.hash = LESSONS[0].id;
+  msg('All progress erased. You are starting fresh.');
+});
+function route(){
+  const h = location.hash.slice(1);
+  if (h === 'review') { renderReview(); document.querySelector('article').scrollIntoView({block: 'start'}); return; }
+  const target = LESSONS.find(l => l.id === h) || LESSONS.find(l => !S.done[l.id]) || LESSONS[0];
+  renderLesson(target.id);
+  if (h) document.querySelector('article').scrollIntoView({block: 'start'});
+}
+window.addEventListener('hashchange', route);
+route();
+}
+</script>
+</body>
+</html>

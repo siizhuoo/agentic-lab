@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coding Screen Bootcamp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a focused, no-nonsense study tool; calm, exact, encouraging.
+   IDEA: an architect's course binder: tabbed days, each lesson a drawing sheet with a live bench.
+   PICTURE: the working course player itself; runnable code benches are the centerpiece.
+   COLOUR and TYPE: white and black with concrete planes, safety yellow only on the progress bar; Hanken Grotesk + IBM Plex Mono.
+   LAYOUT: modest title, progress across the top, day tabs, lesson list left, lesson sheet right; stacks under 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ededea);--muted:light-dark(#5b5b57,#a9a9a3);
+--plane:light-dark(#ececea,#262624);--plane2:light-dark(#d8d8d4,#33332f);--line:light-dark(#cfcfca,#3d3d39);
+--code:light-dark(#f6f6f3,#121211);--yellow:#ffe600;--ok:light-dark(#0b6b3a,#5fd39a);--bad:light-dark(#a3221b,#ff8a80);
+--focus:light-dark(#111,#ffe600)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+code,pre,textarea,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+a{color:inherit}
+button{font:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header.top{padding:28px 0 18px;border-bottom:1px solid var(--line)}
+.toprow{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+.sub{margin:8px 0 0;color:var(--muted);max-width:62ch}
+.meter{min-width:240px;flex:0 1 340px}
+.meter .lbl{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin-bottom:6px}
+.bar{height:12px;background:var(--plane2);border-radius:2px;overflow:hidden}
+.bar>i{display:block;height:100%;width:0;background:var(--yellow);transition:width .4s}
+.status{font-size:13px;color:var(--muted);margin-top:6px}
+.saverow{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.saverow button,.saverow label{min-height:36px;padding:4px 12px;border-radius:4px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:600 14px/1.6 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center}
+.saverow button.danger{border-color:var(--bad);color:var(--bad)}
+.saverow button.danger.armed{background:var(--bad);color:var(--bg)}
+.saverow input{position:absolute;width:1px;height:1px;opacity:0}
+.saverow label:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.savemsg{font-size:13px;margin-top:6px;min-height:1.2em}
+.saverow button.review{background:var(--ink);color:var(--bg)}
+.notes{margin:30px 0 0;padding:18px 20px;background:var(--plane);border-radius:6px}
+.notes h3{margin:0 0 4px}
+.notes textarea{display:block;width:100%;margin:10px 0;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);padding:12px 14px;font:15px/1.55 "Hanken Grotesk",system-ui,sans-serif;resize:vertical;min-height:110px}
+.notes label{display:flex;gap:10px;align-items:center;font-weight:500;min-height:44px;cursor:pointer}
+.notes input[type=checkbox]{width:20px;height:20px;accent-color:var(--ink)}
+.saved{font-size:13px;color:var(--muted)}
+.rv-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.rv-sum div{background:var(--plane);border-radius:4px;padding:12px 14px}
+.rv-sum b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}
+.rv-sum span{font-size:13px;color:var(--muted)}
+.rv-filter{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.rv-filter button{min-height:40px;padding:6px 14px;border-radius:4px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font-weight:600}
+.rv-filter button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rv-item{border:1px solid var(--line);border-radius:6px;padding:16px 18px;margin:12px 0}
+.rv-item h3{margin:0 0 6px;font-size:19px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rv-item h3 button{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:3px;background:var(--plane2)}
+.tag.weak{background:var(--bad);color:var(--bg)}
+.rv-note{white-space:pre-wrap;background:var(--code);border:1px solid var(--line);border-radius:4px;padding:10px 12px;margin:8px 0;font-size:15px}
+.rv-item ul{margin:6px 0 0;padding-left:20px;font-size:15px}
+@media(max-width:600px){.rv-sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0 0}
+.day{background:var(--plane);border:0;text-align:left;padding:16px 18px;border-radius:4px;color:var(--ink);min-height:44px;border-bottom:3px solid transparent}
+.day[aria-current=true]{background:var(--plane2);border-bottom-color:var(--ink)}
+.day b{display:block;font-size:20px;line-height:1.2}
+.day span{display:block;font-size:14px;color:var(--muted)}
+.day small{display:block;font-size:13px;margin-top:6px;color:var(--muted)}
+main{display:grid;grid-template-columns:260px minmax(0,1fr);gap:36px;padding:28px 0 64px}
+nav.lessons ol{list-style:none;margin:0;padding:0;position:sticky;top:16px}
+nav.lessons li button{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;padding:10px 8px;border-radius:4px;color:var(--ink);min-height:44px}
+nav.lessons li button[aria-current=true]{background:var(--plane)}
+nav.lessons .tick{flex:none;width:20px;height:20px;border:1.5px solid var(--muted);border-radius:50%;margin-top:3px;display:grid;place-items:center;font-size:12px}
+nav.lessons .done .tick{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+nav.lessons .t{display:block;font-weight:500;line-height:1.3}
+nav.lessons .m{display:block;font-size:13px;color:var(--muted)}
+.goal{font-size:14px;color:var(--muted);margin:0 0 10px 8px}
+article h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+.meta{color:var(--muted);font-size:14px;margin:0 0 18px}
+.lead{font-size:18px;max-width:68ch}
+article p,article li{max-width:70ch}
+pre{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:14px 16px;overflow-x:auto;font-size:14px;line-height:1.55}
+code{font-size:.92em;overflow-wrap:anywhere}
+pre code{overflow-wrap:normal;font-size:inherit}
+.analogy{background:var(--plane);border-radius:4px;padding:14px 18px;margin:18px 0;max-width:72ch}
+.small{font-size:14px;color:var(--muted)}
+.tables{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 0 16px;padding:4px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--plane)}
+.scroll{overflow-x:auto}
+.cell{border:1px solid var(--line);border-radius:6px;margin:26px 0;overflow:hidden}
+.cell header{background:var(--plane);padding:12px 16px}
+.cell header b{display:block;font-size:17px}
+.cell header p{margin:4px 0 0;font-size:15px}
+.cell .kind{font-size:12px;color:var(--muted);font-weight:600}
+.example{padding:12px 16px 4px;border-top:1px solid var(--line)}
+.example>b{font-size:14px}
+.example pre{margin:6px 0 8px;white-space:pre-wrap;word-break:break-word}
+.example .arrow{color:var(--ok);font-weight:600}
+.example table{margin:6px 0 8px}
+.example details{margin:4px 0 10px}
+.example summary{cursor:pointer;font-weight:600;font-size:14px;min-height:36px;display:flex;align-items:center}
+.example details h4{margin:10px 0 0;font-size:14px}
+.cell textarea{display:block;width:100%;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--code);color:var(--ink);padding:14px 16px;font-size:14px;line-height:1.55;resize:vertical;tab-size:4;min-height:120px}
+.cell .CodeMirror{height:auto;min-height:150px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--code);color:var(--ink);font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-size:14px;line-height:1.55;font-variant-ligatures:none}
+.cell .CodeMirror-scroll{min-height:150px}
+.cell .CodeMirror-gutters{background:var(--plane);border-right:1px solid var(--line)}
+.cell .CodeMirror-linenumber{color:var(--muted);padding:0 8px 0 4px}
+.cell .CodeMirror-cursor{border-left:2px solid var(--ink)}
+.cell .CodeMirror-selected,.cell .CodeMirror-focused .CodeMirror-selected{background:light-dark(#d7e3ff,#33415c)}
+.cell .CodeMirror-matchingbracket{color:var(--ok)!important;font-weight:600;text-decoration:underline}
+.cm-s-default .cm-keyword{color:light-dark(#7a1fa2,#d7a6ff)}.cm-s-default .cm-string{color:light-dark(#0b6b3a,#8fe0b0)}
+.cm-s-default .cm-comment{color:light-dark(#6b6b66,#9a9a94);font-style:italic}.cm-s-default .cm-number{color:light-dark(#9c4a00,#ffb870)}
+.cm-s-default .cm-builtin,.cm-s-default .cm-def{color:light-dark(#1f4fbf,#8ab4ff)}.cm-s-default .cm-variable,.cm-s-default .cm-variable-2,.cm-s-default .cm-property{color:var(--ink)}
+.cm-s-default .cm-operator{color:var(--ink)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+.tools button{min-height:40px;padding:6px 14px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;font-size:15px}
+.tools button.ghost,.timer button.ghost{background:transparent;color:var(--ink)}
+.tools .key{margin-left:auto;align-self:center;font-size:13px;color:var(--muted)}
+.out{padding:0 16px 14px}
+.out pre{margin:0;max-height:340px;overflow:auto;white-space:pre-wrap}
+.out .err{color:var(--bad)}
+.checks-list{list-style:none;padding:0;margin:8px 0 0}
+.checks-list li{padding:4px 0;font-size:15px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+.reveal{margin:0 16px 14px;padding:12px 14px;background:var(--plane);border-radius:4px}
+.reveal pre{margin:8px 0 0;background:var(--code)}
+.quiz{margin:28px 0;border-top:1px solid var(--line);padding-top:8px}
+.q{margin:18px 0}
+.q p{font-weight:600;margin:0 0 8px}
+.opts{display:grid;gap:8px}
+.opts button{text-align:left;background:var(--bg);border:1.5px solid var(--line);color:var(--ink);padding:10px 14px;border-radius:4px;min-height:44px}
+.opts button.right{border-color:var(--ok);color:var(--ok);font-weight:600}
+.opts button.wrong{border-color:var(--bad);color:var(--bad)}
+.why{font-size:15px;margin:8px 0 0;color:var(--muted)}
+.finish{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:34px 0 0;padding-top:20px;border-top:1px solid var(--line)}
+.finish button{min-height:44px;padding:8px 18px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.finish button.ghost{background:transparent;color:var(--ink)}
+.timer{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--plane);padding:14px 18px;border-radius:4px;margin:16px 0}
+.timer #tclock{font:600 clamp(34px,6vw,52px)/1 "IBM Plex Mono",monospace;font-variant-ligatures:none;margin-right:8px;font-variant-numeric:tabular-nums}
+.timer button{min-height:44px;padding:8px 16px;border-radius:4px;border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600}
+.timer.up #tclock{color:var(--bad)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);gap:18px}nav.lessons ol{position:static;display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}nav.lessons li{flex:none;width:210px}.goal{display:none}}
+@media(max-width:600px){.days{grid-template-columns:minmax(0,1fr)}.tools .key{display:none}table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="toprow">
+    <div>
+      <h1>Coding Screen Bootcamp</h1>
+      <p class="sub">Three days back to basics: Python data structures, advanced SQL, pandas and PySpark, with code that runs and checks itself right here.</p>
+    </div>
+    <div class="meter">
+      <div class="lbl"><span>Course progress</span><span id="pct">0%</span></div>
+      <div class="bar" role="progressbar" aria-label="Course progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="barwrap"><i id="bar"></i></div>
+      <div class="status" id="pystatus">Python loads the first time you press Run.</div>
+      <div class="saverow" aria-label="Saved progress">
+        <button type="button" id="exportBtn">Export progress</button>
+        <label>Import progress<input type="file" id="importFile" accept=".json,application/json"></label>
+        <button type="button" id="resetBtn" class="danger">Clean up</button>
+        <button type="button" id="reviewBtn" class="review">Review my notes</button>
+      </div>
+      <div class="savemsg" id="savemsg" role="status"></div>
+    </div>
+  </div>
+  <div class="days" id="days"></div>
+</div></header>
+<div class="wrap">
+<main>
+  <nav class="lessons" aria-label="Lessons"><p class="goal" id="goal"></p><ol id="nav"></ol></nav>
+  <article id="lesson" aria-live="polite"></article>
+</main>
+</div>
+<script id="course" type="application/json">{"days": [{"id": "d1", "title": "Day 1", "theme": "Python for data people", "goal": "Solve the kind of problem a coding screen opens with, using only lists, dicts, sets and sorting.", "lessons": [{"id": "d1-start", "title": "How to use this course", "mins": 10, "body": "\n<p class=\"lead\">Three days, about three hours each. Every lesson has a short idea, a worked example you can run, and an exercise that checks itself.<\/p>\n<ul>\n<li><b>Run<\/b> executes your code right here in the page. Python, pandas and SQL all run in your browser; nothing is sent anywhere.<\/li>\n<li><b>Check<\/b> runs hidden tests against your answer, like an interviewer trying edge cases.<\/li>\n<li><b>Hint<\/b> and <b>Solution<\/b> are there when you're stuck. Rule of thumb: try for 15 minutes, take the hint, try 10 more, then read the solution and retype it tomorrow from memory.<\/li>\n<li><b>My notes<\/b> sits at the bottom of every lesson: jot down built-in functions you didn't know and mistakes you made, or flag the lesson as a weak spot.<\/li>\n<li><b>Review my notes<\/b> (top of the page) collects your notes, flagged lessons, and every exercise where you opened the hint or solution or failed a check, weakest first. Use it at the end of each day.<\/li>\n<li>Your code, notes and progress are saved in this browser.<\/li>\n<\/ul>\n<div class=\"analogy\"><b>The one idea behind the whole course:<\/b> you already think in SQL. Most coding screen problems are a GROUP BY, a JOIN, a DISTINCT or an ORDER BY ... LIMIT, written in Python instead. Each lesson shows you the SQL you already know next to the Python you're learning.<\/div>\n<p>The first time you press Run, the page downloads Python (about 10 MB). That takes 10 to 30 seconds once, then it's instant.<\/p>\n<p><b>Day 1:<\/b> Python data structures. <b>Day 2:<\/b> advanced SQL and Spark SQL. <b>Day 3:<\/b> pandas, PySpark, and a timed mock interview.<\/p>\n", "cells": [{"id": "c-hello", "kind": "py", "title": "Warm-up: press Run", "starter": "items = ['cat', 'dog', 'cat', 'bird']\nprint(len(items), 'items')\nprint('first:', items[0], '| last:', items[-1])\n", "solution": "", "tests": "", "hint": ""}], "quiz": []}, {"id": "d1-lists-dicts", "title": "Lists and dicts", "mins": 30, "body": "\n<p class=\"lead\">A list is an ordered column. A dict is a lookup table keyed by a primary key. Knowing which to reach for is half of most screen problems.<\/p>\n<table class=\"cmp\"><thead><tr><th>Task<\/th><th>List<\/th><th>Dict<\/th><\/tr><\/thead><tbody>\n<tr><td>Is X in here?<\/td><td>Slow: checks every item, O(n)<\/td><td>Instant, O(1)<\/td><\/tr>\n<tr><td>Get by position<\/td><td><code>items[0]<\/code><\/td><td>Not applicable<\/td><\/tr>\n<tr><td>Get by key<\/td><td>Not applicable<\/td><td><code>d[\"u1\"]<\/code><\/td><\/tr>\n<tr><td>SQL cousin<\/td><td>A column<\/td><td>A table with a primary key<\/td><\/tr>\n<\/tbody><\/table>\n<div class=\"analogy\"><b>Analogy:<\/b> a list is a notebook; to find a name you flip every page. A dict is the index at the back; you jump straight to the page. Many \"make it faster\" follow-ups are just \"swap the notebook for the index\".<\/div>\n<pre><code>counts = {}\nfor e in [\"click\", \"view\", \"click\"]:\n    counts[e] = counts.get(e, 0) + 1   # GROUP BY e, COUNT(*)\n# {'click': 2, 'view': 1}\n\nuser_country = {\"u1\": \"US\"}\nuser_country.get(\"u9\", \"NA\")          # safe lookup, like COALESCE<\/code><\/pre>\n<p>Edge cases interviewers always try: an <b>empty<\/b> input, <b>one<\/b> item, and <b>ties<\/b>. Decide what to return for each before you code.<\/p>\n", "cells": [{"id": "c-mostfreq", "kind": "py", "title": "Exercise: most frequent item", "prompt": "Return the item that appears most often. Ties go to the alphabetically smallest item. Empty list returns None.", "starter": "def most_frequent(items):\n    # your code here\n    pass\n", "solution": "def most_frequent(items):\n    if not items:\n        return None\n    counts = {}\n    for x in items:\n        counts[x] = counts.get(x, 0) + 1\n    best = max(counts.values())\n    return min(k for k, v in counts.items() if v == best)\n", "tests": "check('basic', most_frequent(['a','b','a','c','a']), 'a')\ncheck('tie goes alphabetical', most_frequent(['y','x','y','x','z']), 'x')\ncheck('empty list', most_frequent([]), None)\ncheck('single item', most_frequent(['item_9']), 'item_9')\n", "hint": "Build a counts dict first. Then find the highest count with max(counts.values()), and among the keys with that count pick min().", "examples": [["most_frequent(['a','b','a','c','a'])", "'a'"], ["most_frequent(['y','x','y','x','z'])", "'x'"], ["most_frequent([])", "None"]], "example_note": "x and y both appear twice, so the alphabetically smaller one, x, wins."}], "quiz": [{"q": "You need to check, millions of times, whether a user_id was already seen. Which structure?", "options": ["A list", "A set or dict", "A sorted list"], "answer": 1, "why": "Membership in a set or dict is O(1). A list checks every item, O(n), which turns a loop into O(n squared)."}]}, {"id": "d1-collections", "title": "Counter, defaultdict, set", "mins": 30, "body": "\n<p class=\"lead\">Three shortcuts from the standard library that turn 6 lines into 1. Interviewers expect you to know them.<\/p>\n<table class=\"cmp\"><thead><tr><th>Tool<\/th><th>What it does<\/th><th>SQL cousin<\/th><\/tr><\/thead><tbody>\n<tr><td><code>Counter(items)<\/code><\/td><td>Counts everything; <code>.most_common(k)<\/code> gives the top k<\/td><td>GROUP BY + COUNT + ORDER BY + LIMIT<\/td><\/tr>\n<tr><td><code>defaultdict(list)<\/code><\/td><td>Groups values under a key with no \"if key not in\" checks<\/td><td>GROUP BY with ARRAY_AGG<\/td><\/tr>\n<tr><td><code>set(a) &amp; set(b)<\/code><\/td><td>Items in both<\/td><td>INNER JOIN on the key<\/td><\/tr>\n<tr><td><code>set(a) - set(b)<\/code><\/td><td>In a, not in b<\/td><td>LEFT JOIN ... WHERE b.key IS NULL<\/td><\/tr>\n<\/tbody><\/table>\n<pre><code>from collections import Counter, defaultdict\n\nCounter([\"click\", \"view\", \"click\"]).most_common(1)   # [('click', 2)]\n\nby_user = defaultdict(list)\nfor user, item in [(\"u1\", \"p1\"), (\"u2\", \"p2\"), (\"u1\", \"p3\")]:\n    by_user[user].append(item)\n# {'u1': ['p1', 'p3'], 'u2': ['p2']}<\/code><\/pre>\n", "cells": [{"id": "c-minutes", "kind": "py", "title": "Exercise: total minutes per user", "prompt": "Given a list of (user_id, minutes) pairs, return a dict of total minutes per user.", "starter": "def total_minutes(sessions):\n    pass\n", "solution": "from collections import defaultdict\n\ndef total_minutes(sessions):\n    totals = defaultdict(int)\n    for user, minutes in sessions:\n        totals[user] += minutes\n    return dict(totals)\n", "tests": "check('basic', total_minutes([('u1',10),('u2',5),('u1',7)]), {'u1':17,'u2':5})\ncheck('empty', total_minutes([]), {})\n", "hint": "defaultdict(int) starts every new key at 0, so totals[user] += minutes just works.", "examples": [["total_minutes([('u1', 10), ('u2', 5), ('u1', 7)])", "{'u1': 17, 'u2': 5}"]], "example_note": "u1 has two sessions: 10 + 7 = 17."}, {"id": "c-common", "kind": "py", "title": "Exercise: users in both lists", "prompt": "Return a sorted list of user_ids that appear in both lists, with no duplicates.", "starter": "def common_users(a, b):\n    pass\n", "solution": "def common_users(a, b):\n    return sorted(set(a) & set(b))\n", "tests": "check('basic', common_users(['u1','u2','u3'], ['u3','u1','u9']), ['u1','u3'])\ncheck('duplicates', common_users(['u1','u1'], ['u1']), ['u1'])\ncheck('none shared', common_users(['u1'], ['u2']), [])\n", "hint": "Think INNER JOIN: turn both lists into sets and take the intersection with &.", "examples": [["common_users(['u1','u2','u3'], ['u3','u1','u9'])", "['u1', 'u3']"], ["common_users(['u1','u1'], ['u1'])", "['u1']"]], "example_note": "Each shared user appears once, sorted."}], "quiz": [{"q": "What does Counter(['a','b','a']).most_common(1) return?", "options": ["'a'", "[('a', 2)]", "{'a': 2}"], "answer": 1, "why": "most_common returns a list of (item, count) pairs, even when you ask for one."}]}, {"id": "d1-sorting", "title": "Sorting and top-K", "mins": 30, "body": "\n<p class=\"lead\">ORDER BY in Python is <code>sorted(items, key=...)<\/code>. The key is a function that says what to sort on. Return a tuple to sort on several columns.<\/p>\n<pre><code>rows = [(\"p2\", 5), (\"p1\", 5), (\"p3\", 9)]\n\nsorted(rows, key=lambda r: r[1])              # ORDER BY count\nsorted(rows, key=lambda r: (-r[1], r[0]))     # ORDER BY count DESC, item ASC\n# [('p3', 9), ('p1', 5), ('p2', 5)]<\/code><\/pre>\n<div class=\"analogy\"><b>Trick worth remembering:<\/b> to sort one column descending and another ascending, negate the number: <code>(-count, name)<\/code>. That's how you break ties alphabetically.<\/div>\n<p>For top-K on huge data, <code>heapq.nlargest(k, items, key=...)<\/code> avoids sorting everything: O(n log k) instead of O(n log n). Mention it as your follow-up even if you use sorted().<\/p>\n", "cells": [{"id": "c-topk", "kind": "py", "title": "Exercise: top K items", "prompt": "events is a list of item IDs like ['p1', 'p2', 'p1'], one entry each time someone engaged with that item. Return the k items that appear most often, most frequent first. If two items appear equally often, put the alphabetically smaller one first.", "starter": "def top_k_items(events, k):\n    pass\n", "solution": "from collections import Counter\n\ndef top_k_items(events, k):\n    counts = Counter(events)\n    return sorted(counts, key=lambda p: (-counts[p], p))[:k]\n", "tests": "check('basic', top_k_items(['p1','p2','p1','p3','p2','p1'], 2), ['p1','p2'])\ncheck('tie alphabetical', top_k_items(['b','a','b','a','c'], 2), ['a','b'])\ncheck('k bigger than data', top_k_items(['p1'], 5), ['p1'])\ncheck('empty', top_k_items([], 3), [])\n", "hint": "Count with Counter, then sorted(counts, key=lambda p: (-counts[p], p)) and slice the first k.", "examples": [["top_k_items(['p1','p2','p1','p3','p2','p1'], 2)", "['p1', 'p2']"], ["top_k_items(['b','a','b','a','c'], 2)", "['a', 'b']"]], "example_note": "In the second call a and b both have 2, so the tie goes to a."}], "quiz": [{"q": "Interviewer: 'There are a billion events and k is 10. Can you do better than sorting?'", "options": ["No, sorting is optimal", "Use a heap of size k: O(n log k)", "Use a list and check every item"], "answer": 1, "why": "A heap that only keeps the k best items costs O(n log k). With k=10 that's almost linear."}]}, {"id": "d1-strings", "title": "Parsing logs", "mins": 30, "body": "\n<p class=\"lead\">Coding screens often dress problems up as logs. That means splitting strings, skipping bad lines, then counting.<\/p>\n<pre><code>line = \"2026-11-01T10:00:00 u1 click item_9\"\nts, user, action, item = line.split()   # split on whitespace\nline.strip()                            # trim edges\n\"click\" in line                          # substring check\nline.startswith(\"2026-11\")              # prefix check<\/code><\/pre>\n<div class=\"analogy\"><b>Your edge:<\/b> data people clean messy data every day. Say it out loud in the interview: \"I'll skip blank or malformed lines and keep a count of them.\" That's exactly the data-quality instinct they want to hear.<\/div>\n", "cells": [{"id": "c-logs", "kind": "py", "title": "Exercise: clicks per user from raw logs", "prompt": "Each line is 'timestamp user action item'. Count lines where action is 'click', per user. Skip blank lines and lines without exactly 4 parts.", "starter": "def clicks_per_user(lines):\n    pass\n", "solution": "def clicks_per_user(lines):\n    counts = {}\n    for line in lines:\n        parts = line.split()\n        if len(parts) != 4:\n            continue\n        _, user, action, _ = parts\n        if action == 'click':\n            counts[user] = counts.get(user, 0) + 1\n    return counts\n", "tests": "logs = ['2026-11-01T10:00 u1 click p9', '2026-11-01T10:01 u2 view p1', '', '2026-11-01T10:02 u1 click p3', 'garbage', '2026-11-01T10:05 u2 click p1']\ncheck('basic', clicks_per_user(logs), {'u1':2,'u2':1})\ncheck('no clicks', clicks_per_user(['t u1 view p1']), {})\n", "hint": "parts = line.split(); if len(parts) != 4: continue. Then unpack and count only when action == 'click'.", "examples": [["clicks_per_user(['2026-11-01T10:00 u1 click p9', '2026-11-01T10:01 u2 view p1', '', '2026-11-01T10:02 u1 click p3', 'garbage'])", "{'u1': 2}"]], "example_note": "The blank line and 'garbage' are skipped; the view line isn't a click."}], "quiz": []}, {"id": "d1-nested", "title": "Nested data (JSON)", "mins": 30, "body": "\n<p class=\"lead\">Event data is usually a list of dicts with dicts and lists inside. The skill is flattening it: one output row per item, exactly like EXPLODE in Spark SQL.<\/p>\n<pre><code>event = {\"user\": \"u1\", \"props\": {\"page\": \"home\", \"items\": [\"p1\", \"p2\"]}}\n\nevent[\"props\"][\"page\"]              # 'home'\nevent.get(\"props\", {}).get(\"x\")     # safe: None instead of a crash\nfor item in event[\"props\"][\"items\"]:\n    print(event[\"user\"], item)       # one row per item = EXPLODE<\/code><\/pre>\n<div class=\"analogy\"><b>SQL translation:<\/b> <code>SELECT user, item FROM events LATERAL VIEW explode(props.items) t AS item<\/code> is the same as a loop inside a loop.<\/div>\n", "cells": [{"id": "c-flatten", "kind": "py", "title": "Exercise: explode nested events", "prompt": "Return a list of (user, page, item) tuples, one per item, in input order. Events with no items produce no rows. A missing 'items' key counts as empty.", "starter": "def flatten(events):\n    pass\n", "solution": "def flatten(events):\n    rows = []\n    for e in events:\n        props = e.get('props', {})\n        for item in props.get('items', []):\n            rows.append((e['user'], props.get('page'), item))\n    return rows\n", "tests": "ev = [{'user':'u1','props':{'page':'home','items':['p1','p2']}}, {'user':'u2','props':{'page':'search','items':[]}}, {'user':'u3','props':{'page':'board'}}, {'user':'u4','props':{'page':'home','items':['p9']}}]\ncheck('basic', flatten(ev), [('u1','home','p1'),('u1','home','p2'),('u4','home','p9')])\ncheck('empty', flatten([]), [])\n", "hint": "Two loops: for each event, for each item in event['props'].get('items', []), append a tuple. Use .get so a missing key doesn't crash.", "examples": [["flatten([{'user': 'u1', 'props': {'page': 'home', 'items': ['p1', 'p2']}}, {'user': 'u2', 'props': {'page': 'search', 'items': []}}])", "[('u1', 'home', 'p1'), ('u1', 'home', 'p2')]"]], "example_note": "u1 has two items, so two rows; u2 has none, so no rows."}], "quiz": []}, {"id": "d1-class", "title": "Design a small class", "mins": 35, "body": "\n<p class=\"lead\">\"Implement a class that...\" shows up often in coding screens (a common one: a Sparse Matrix class). It's data modeling: pick the storage, then write the methods.<\/p>\n<pre><code>class Counter2:\n    def __init__(self):          # runs when you create one\n        self.counts = {}         # the storage you chose\n\n    def add(self, key):          # a method\n        self.counts[key] = self.counts.get(key, 0) + 1\n\nc = Counter2()\nc.add(\"p1\")<\/code><\/pre>\n<div class=\"analogy\"><b>Analogy:<\/b> a sparse vector is like a wide table where most cells are 0. You'd never store all the zeros in a warehouse; you'd store (column, value) only where value is nonzero. Same here: store a dict of index to value.<\/div>\n", "cells": [{"id": "c-sparse", "kind": "py", "title": "Exercise: SparseVector", "prompt": "Build SparseVector(nums) that stores only nonzero values, and dot(other) that returns the dot product with another SparseVector of the same length.", "starter": "class SparseVector:\n    def __init__(self, nums):\n        pass\n\n    def dot(self, other):\n        pass\n", "solution": "class SparseVector:\n    def __init__(self, nums):\n        self.vals = {i: v for i, v in enumerate(nums) if v != 0}\n\n    def dot(self, other):\n        small, big = (self, other) if len(self.vals) <= len(other.vals) else (other, self)\n        return sum(v * big.vals.get(i, 0) for i, v in small.vals.items())\n", "tests": "a = SparseVector([1,0,0,2,3]); b = SparseVector([0,3,0,4,0])\ncheck('dot', a.dot(b), 8)\ncheck('stores only nonzeros', len(a.vals) if hasattr(a,'vals') else 3, 3)\ncheck('all zeros', SparseVector([0,0]).dot(SparseVector([5,5])), 0)\n", "hint": "In __init__, keep a dict {index: value} for nonzero values only. In dot, loop over one dict and look up the same index in the other with .get(i, 0).", "examples": [["SparseVector([1, 0, 0, 2, 3]).dot(SparseVector([0, 3, 0, 4, 0]))", "8"]], "example_note": "1x0 + 0x3 + 0x0 + 2x4 + 3x0 = 8. Only position 3 is nonzero in both."}], "quiz": [{"q": "Follow-up: 'One vector has 10 nonzeros, the other has a million.' How do you make dot() fast?", "options": ["Loop over the big one", "Loop over the small one and look up in the big one", "Convert both to lists"], "answer": 1, "why": "Looping over the smaller dict and doing O(1) lookups in the bigger one costs 10 steps instead of a million."}]}, {"id": "d1-dag", "title": "Stretch: order tasks in a DAG", "mins": 35, "body": "\n<p class=\"lead\">If you've worked with Airflow, you already understand this one. Given tasks and their upstreams, produce an order where every task runs after its upstreams. It's called topological sort.<\/p>\n<ol>\n<li>Count each task's unfinished upstreams.<\/li>\n<li>Start with tasks that have zero upstreams (put them in a queue).<\/li>\n<li>Pop one, add it to the order, and lower the count of everything downstream of it. Any task that reaches zero joins the queue.<\/li>\n<li>If some tasks never reach zero, there's a cycle. Airflow would refuse that DAG too.<\/li>\n<\/ol>\n<pre><code>from collections import deque\nq = deque([\"a\"]); q.append(\"b\"); q.popleft()   # 'a', first in, first out<\/code><\/pre>\n", "cells": [{"id": "c-dag", "kind": "py", "title": "Exercise: task_order", "prompt": "deps maps each task to a list of its upstream tasks. Return a list with every task in a valid run order. Raise ValueError if there's a cycle.", "starter": "def task_order(deps):\n    pass\n", "solution": "from collections import deque\n\ndef task_order(deps):\n    tasks = set(deps)\n    for ups in deps.values():\n        tasks.update(ups)\n    remaining = {t: 0 for t in tasks}\n    downstream = {t: [] for t in tasks}\n    for t, ups in deps.items():\n        for u in ups:\n            remaining[t] += 1\n            downstream[u].append(t)\n    q = deque(sorted(t for t in tasks if remaining[t] == 0))\n    order = []\n    while q:\n        t = q.popleft()\n        order.append(t)\n        for d in downstream[t]:\n            remaining[d] -= 1\n            if remaining[d] == 0:\n                q.append(d)\n    if len(order) != len(tasks):\n        raise ValueError('cycle')\n    return order\n", "tests": "def _valid(order, deps):\n    pos = {t:i for i,t in enumerate(order)}\n    return all(pos[u] < pos[t] for t,ups in deps.items() for u in ups)\nd = {'load':['extract'], 'transform':['load'], 'report':['transform','load'], 'extract':[]}\no = task_order(d)\ncheck('every task once', sorted(o) if o else o, ['extract','load','report','transform'])\ncheck('valid order', _valid(o, d) if o else False, True)\ntry:\n    task_order({'a':['b'], 'b':['a']})\n    check('cycle raises ValueError', 'no error', 'ValueError')\nexcept ValueError:\n    check('cycle raises ValueError', 'ValueError', 'ValueError')\n", "hint": "Build remaining = number of upstreams per task and downstream = who depends on each task. Queue the zeros, pop, decrement downstream, queue new zeros. If the order is shorter than the task count, raise ValueError.", "examples": [["task_order({'extract': [], 'load': ['extract'], 'transform': ['load'], 'report': ['transform', 'load']})", "['extract', 'load', 'transform', 'report']"]], "example_note": "Any order where every task comes after its upstreams passes."}], "quiz": []}]}, {"id": "d2", "title": "Day 2", "theme": "Advanced SQL and Spark SQL", "goal": "Write window-function queries fluently and talk through how you'd make them fast on Spark.", "lessons": [{"id": "d2-rownumber", "title": "ROW_NUMBER: latest record and dedup", "mins": 30, "body": "\n<div class=\"tables\">\n<p class=\"small\"><b>Practice tables<\/b> (every SQL cell runs against these):<\/p>\n<p class=\"small\"><code>users(user_id, country, signup_date)<\/code>: 5 users signed up Nov 1 to 3.<br>\n<code>events(user_id, event_time, event_name, item_id)<\/code>: 22 events, <code>event_name<\/code> is view, click or save.<\/p>\n<details><summary class=\"small\"><b>Write Redshift SQL here.<\/b> What's supported, and how does it look in Spark SQL?<\/summary>\n<p class=\"small\">Queries run on SQLite in your browser with a Redshift layer on top, so Redshift syntax works: <code>::date<\/code>, <code>CAST(x AS DATE)<\/code>, <code>DATEADD<\/code>, <code>DATEDIFF<\/code>, <code>DATE_TRUNC<\/code>, <code>EXTRACT<\/code> / <code>DATE_PART<\/code>, <code>NVL<\/code>, <code>ILIKE<\/code>, <code>GETDATE()<\/code>. Not supported: <code>QUALIFY<\/code> (use a CTE), <code>LISTAGG<\/code>.<\/p>\n<div class=\"scroll\"><table class=\"cmp\"><thead><tr><th>Task<\/th><th>Redshift (here)<\/th><th>Spark SQL<\/th><\/tr><\/thead><tbody>\n<tr><td>Date from a timestamp<\/td><td><code>t::date<\/code><\/td><td><code>to_date(t)<\/code><\/td><\/tr>\n<tr><td>Add 1 day<\/td><td><code>DATEADD(day, 1, t)<\/code><\/td><td><code>date_add(t, 1)<\/code><\/td><\/tr>\n<tr><td>Days between<\/td><td><code>DATEDIFF(day, a, b)<\/code><\/td><td><code>datediff(b, a)<\/code> (note the order)<\/td><\/tr>\n<tr><td>Minutes between<\/td><td><code>DATEDIFF(minute, a, b)<\/code><\/td><td><code>(unix_timestamp(b) - unix_timestamp(a)) / 60<\/code><\/td><\/tr>\n<tr><td>Start of day or week<\/td><td><code>DATE_TRUNC('week', t)<\/code><\/td><td><code>date_trunc('week', t)<\/code><\/td><\/tr>\n<tr><td>Filter on a window function<\/td><td>CTE, then <code>WHERE rn = 1<\/code><\/td><td>CTE, or <code>QUALIFY<\/code> on Databricks<\/td><\/tr>\n<tr><td>Integer division <code>5 / 2<\/code><\/td><td>2<\/td><td>2.5<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<\/details>\n<\/div>\n\n<p class=\"lead\">The single most asked SQL pattern: rank rows within a group, then keep rank 1. It handles \"latest event per user\", \"dedupe keeping the newest\", and \"top N per group\".<\/p>\n<pre><code>WITH ranked AS (\n  SELECT *,\n         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_time DESC) AS rn\n  FROM events\n)\nSELECT * FROM ranked WHERE rn = 1;<\/code><\/pre>\n<table class=\"cmp\"><thead><tr><th>Function<\/th><th>Ties<\/th><th>Use it for<\/th><\/tr><\/thead><tbody>\n<tr><td>ROW_NUMBER<\/td><td>Breaks ties arbitrarily: 1, 2, 3<\/td><td>Exactly one row per group<\/td><\/tr>\n<tr><td>RANK<\/td><td>Ties share a rank, then skip: 1, 1, 3<\/td><td>Leaderboards<\/td><\/tr>\n<tr><td>DENSE_RANK<\/td><td>Ties share, no gaps: 1, 1, 2<\/td><td>\"Second highest value\"<\/td><\/tr>\n<\/tbody><\/table>\n<div class=\"analogy\"><b>Say this in the interview:<\/b> \"I'll add a tiebreaker to the ORDER BY so the result is deterministic.\" Interviewers listen for that.<\/div>\n", "cells": [{"id": "s-latest", "kind": "sql", "title": "Exercise: each user's latest event", "prompt": "Return user_id, event_time and event_name of each user's most recent event (one row per user).", "starter": "-- your query here\nSELECT user_id, event_time, event_name\nFROM events\nLIMIT 5;\n", "solution": "WITH ranked AS (\n  SELECT user_id, event_time, event_name,\n         ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_time DESC) AS rn\n  FROM events\n)\nSELECT user_id, event_time, event_name\nFROM ranked\nWHERE rn = 1;\n", "hint": "Wrap the ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY event_time DESC) in a CTE, then filter rn = 1 outside it. You can't filter on a window function in the same SELECT's WHERE.", "expected": {"cols": ["user_id", "event_time", "event_name"], "rows": [["u1", "2026-11-03 08:10:00", "click"], ["u2", "2026-11-04 18:00:00", "view"], ["u3", "2026-11-04 07:46:00", "save"], ["u4", "2026-11-02 20:00:00", "view"], ["u5", "2026-11-03 11:42:00", "save"]]}}], "quiz": [{"q": "Why can't you write WHERE ROW_NUMBER() OVER (...) = 1 directly?", "options": ["Window functions run after WHERE, so you filter them in an outer query or CTE", "ROW_NUMBER isn't allowed in Spark", "It works fine"], "answer": 0, "why": "Logical order: FROM, WHERE, GROUP BY, HAVING, window functions, SELECT, ORDER BY. WHERE runs before the window exists. (Some engines add QUALIFY for this.)"}]}, {"id": "d2-lag", "title": "LAG, LEAD and running totals", "mins": 30, "body": "\n<div class=\"tables\">\n<p class=\"small\"><b>Practice tables<\/b> (every SQL cell runs against these):<\/p>\n<p class=\"small\"><code>users(user_id, country, signup_date)<\/code>: 5 users signed up Nov 1 to 3.<br>\n<code>events(user_id, event_time, event_name, item_id)<\/code>: 22 events, <code>event_name<\/code> is view, click or save.<\/p>\n<details><summary class=\"small\"><b>Write Redshift SQL here.<\/b> What's supported, and how does it look in Spark SQL?<\/summary>\n<p class=\"small\">Queries run on SQLite in your browser with a Redshift layer on top, so Redshift syntax works: <code>::date<\/code>, <code>CAST(x AS DATE)<\/code>, <code>DATEADD<\/code>, <code>DATEDIFF<\/code>, <code>DATE_TRUNC<\/code>, <code>EXTRACT<\/code> / <code>DATE_PART<\/code>, <code>NVL<\/code>, <code>ILIKE<\/code>, <code>GETDATE()<\/code>. Not supported: <code>QUALIFY<\/code> (use a CTE), <code>LISTAGG<\/code>.<\/p>\n<div class=\"scroll\"><table class=\"cmp\"><thead><tr><th>Task<\/th><th>Redshift (here)<\/th><th>Spark SQL<\/th><\/tr><\/thead><tbody>\n<tr><td>Date from a timestamp<\/td><td><code>t::date<\/code><\/td><td><code>to_date(t)<\/code><\/td><\/tr>\n<tr><td>Add 1 day<\/td><td><code>DATEADD(day, 1, t)<\/code><\/td><td><code>date_add(t, 1)<\/code><\/td><\/tr>\n<tr><td>Days between<\/td><td><code>DATEDIFF(day, a, b)<\/code><\/td><td><code>datediff(b, a)<\/code> (note the order)<\/td><\/tr>\n<tr><td>Minutes between<\/td><td><code>DATEDIFF(minute, a, b)<\/code><\/td><td><code>(unix_timestamp(b) - unix_timestamp(a)) / 60<\/code><\/td><\/tr>\n<tr><td>Start of day or week<\/td><td><code>DATE_TRUNC('week', t)<\/code><\/td><td><code>date_trunc('week', t)<\/code><\/td><\/tr>\n<tr><td>Filter on a window function<\/td><td>CTE, then <code>WHERE rn = 1<\/code><\/td><td>CTE, or <code>QUALIFY<\/code> on Databricks<\/td><\/tr>\n<tr><td>Integer division <code>5 / 2<\/code><\/td><td>2<\/td><td>2.5<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<\/details>\n<\/div>\n\n<p class=\"lead\">LAG looks at the previous row, LEAD at the next one. Add a frame to SUM and you get running totals. This covers day-over-day change, time between events, and cumulative metrics.<\/p>\n<pre><code>SELECT day, events,\n       LAG(events) OVER (ORDER BY day)            AS prev_day,\n       SUM(events) OVER (ORDER BY day\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total\nFROM daily;<\/code><\/pre>\n<div class=\"analogy\"><b>Analogy:<\/b> a window function is a spreadsheet formula that looks up or down the column (LAG = the cell above) without collapsing rows the way GROUP BY does.<\/div>\n", "cells": [{"id": "s-dod", "kind": "sql", "title": "Exercise: day-over-day change", "prompt": "One row per day: day, events (count that day), prev_events (previous day's count) and change (events minus prev_events). The first day has NULLs.", "starter": "SELECT event_time::date AS day, COUNT(*) AS events\nFROM events\nGROUP BY 1;\n", "solution": "WITH d AS (\n  SELECT event_time::date AS day, COUNT(*) AS events\n  FROM events\n  GROUP BY 1\n)\nSELECT day, events,\n       LAG(events) OVER (ORDER BY day) AS prev_events,\n       events - LAG(events) OVER (ORDER BY day) AS change\nFROM d;\n", "hint": "Aggregate to daily counts in a CTE first, then apply LAG(events) OVER (ORDER BY day) on top.", "expected": {"cols": ["day", "events", "prev_events", "change"], "rows": [["2026-11-01", 7, null, null], ["2026-11-02", 5, 7, -2], ["2026-11-03", 7, 5, 2], ["2026-11-04", 3, 7, -4]]}}], "quiz": []}, {"id": "d2-sessions", "title": "Sessionization", "mins": 35, "body": "\n<div class=\"tables\">\n<p class=\"small\"><b>Practice tables<\/b> (every SQL cell runs against these):<\/p>\n<p class=\"small\"><code>users(user_id, country, signup_date)<\/code>: 5 users signed up Nov 1 to 3.<br>\n<code>events(user_id, event_time, event_name, item_id)<\/code>: 22 events, <code>event_name<\/code> is view, click or save.<\/p>\n<details><summary class=\"small\"><b>Write Redshift SQL here.<\/b> What's supported, and how does it look in Spark SQL?<\/summary>\n<p class=\"small\">Queries run on SQLite in your browser with a Redshift layer on top, so Redshift syntax works: <code>::date<\/code>, <code>CAST(x AS DATE)<\/code>, <code>DATEADD<\/code>, <code>DATEDIFF<\/code>, <code>DATE_TRUNC<\/code>, <code>EXTRACT<\/code> / <code>DATE_PART<\/code>, <code>NVL<\/code>, <code>ILIKE<\/code>, <code>GETDATE()<\/code>. Not supported: <code>QUALIFY<\/code> (use a CTE), <code>LISTAGG<\/code>.<\/p>\n<div class=\"scroll\"><table class=\"cmp\"><thead><tr><th>Task<\/th><th>Redshift (here)<\/th><th>Spark SQL<\/th><\/tr><\/thead><tbody>\n<tr><td>Date from a timestamp<\/td><td><code>t::date<\/code><\/td><td><code>to_date(t)<\/code><\/td><\/tr>\n<tr><td>Add 1 day<\/td><td><code>DATEADD(day, 1, t)<\/code><\/td><td><code>date_add(t, 1)<\/code><\/td><\/tr>\n<tr><td>Days between<\/td><td><code>DATEDIFF(day, a, b)<\/code><\/td><td><code>datediff(b, a)<\/code> (note the order)<\/td><\/tr>\n<tr><td>Minutes between<\/td><td><code>DATEDIFF(minute, a, b)<\/code><\/td><td><code>(unix_timestamp(b) - unix_timestamp(a)) / 60<\/code><\/td><\/tr>\n<tr><td>Start of day or week<\/td><td><code>DATE_TRUNC('week', t)<\/code><\/td><td><code>date_trunc('week', t)<\/code><\/td><\/tr>\n<tr><td>Filter on a window function<\/td><td>CTE, then <code>WHERE rn = 1<\/code><\/td><td>CTE, or <code>QUALIFY<\/code> on Databricks<\/td><\/tr>\n<tr><td>Integer division <code>5 / 2<\/code><\/td><td>2<\/td><td>2.5<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<\/details>\n<\/div>\n\n<p class=\"lead\">A classic for product analytics teams: a new session starts when a user is idle for more than 30 minutes. Three steps, each a window function or a CASE.<\/p>\n<ol>\n<li>LAG the previous event time per user.<\/li>\n<li>Flag a new session when there's no previous event or the gap is over 30 minutes.<\/li>\n<li>SUM the flags: per user for a session count, or as a running SUM for a session id.<\/li>\n<\/ol>\n<p class=\"small\">Minutes between two timestamps: Redshift (here) <code>DATEDIFF(minute, prev_time, event_time)<\/code>; Spark SQL <code>(unix_timestamp(event_time) - unix_timestamp(prev_time)) / 60<\/code>.<\/p>\n", "cells": [{"id": "s-sessions", "kind": "sql", "title": "Exercise: sessions per user", "prompt": "Return user_id and sessions, using a 30-minute inactivity gap.", "starter": "SELECT user_id, event_time,\n       LAG(event_time) OVER (PARTITION BY user_id ORDER BY event_time) AS prev_time\nFROM events;\n", "solution": "WITH e AS (\n  SELECT user_id, event_time,\n         LAG(event_time) OVER (PARTITION BY user_id ORDER BY event_time) AS prev_time\n  FROM events\n),\nflags AS (\n  SELECT user_id,\n         CASE WHEN prev_time IS NULL\n                OR DATEDIFF(minute, prev_time, event_time) > 30\n              THEN 1 ELSE 0 END AS new_session\n  FROM e\n)\nSELECT user_id, SUM(new_session) AS sessions\nFROM flags\nGROUP BY user_id;\n", "hint": "The starter gives you step 1. Wrap it in a CTE, add a CASE that returns 1 for a new session, then SUM it GROUP BY user_id.", "expected": {"cols": ["user_id", "sessions"], "rows": [["u1", 4], ["u2", 2], ["u3", 3], ["u4", 1], ["u5", 2]]}}], "quiz": [{"q": "To give every event a session_id instead of counting sessions, what do you change?", "options": ["Use a running SUM(new_session) OVER (PARTITION BY user_id ORDER BY event_time)", "Use COUNT(DISTINCT user_id)", "Use RANK()"], "answer": 0, "why": "A running sum of the new-session flags increases by 1 at each session start, which numbers the sessions 1, 2, 3 per user."}]}, {"id": "d2-funnel", "title": "Funnels and retention", "mins": 35, "body": "\n<div class=\"tables\">\n<p class=\"small\"><b>Practice tables<\/b> (every SQL cell runs against these):<\/p>\n<p class=\"small\"><code>users(user_id, country, signup_date)<\/code>: 5 users signed up Nov 1 to 3.<br>\n<code>events(user_id, event_time, event_name, item_id)<\/code>: 22 events, <code>event_name<\/code> is view, click or save.<\/p>\n<details><summary class=\"small\"><b>Write Redshift SQL here.<\/b> What's supported, and how does it look in Spark SQL?<\/summary>\n<p class=\"small\">Queries run on SQLite in your browser with a Redshift layer on top, so Redshift syntax works: <code>::date<\/code>, <code>CAST(x AS DATE)<\/code>, <code>DATEADD<\/code>, <code>DATEDIFF<\/code>, <code>DATE_TRUNC<\/code>, <code>EXTRACT<\/code> / <code>DATE_PART<\/code>, <code>NVL<\/code>, <code>ILIKE<\/code>, <code>GETDATE()<\/code>. Not supported: <code>QUALIFY<\/code> (use a CTE), <code>LISTAGG<\/code>.<\/p>\n<div class=\"scroll\"><table class=\"cmp\"><thead><tr><th>Task<\/th><th>Redshift (here)<\/th><th>Spark SQL<\/th><\/tr><\/thead><tbody>\n<tr><td>Date from a timestamp<\/td><td><code>t::date<\/code><\/td><td><code>to_date(t)<\/code><\/td><\/tr>\n<tr><td>Add 1 day<\/td><td><code>DATEADD(day, 1, t)<\/code><\/td><td><code>date_add(t, 1)<\/code><\/td><\/tr>\n<tr><td>Days between<\/td><td><code>DATEDIFF(day, a, b)<\/code><\/td><td><code>datediff(b, a)<\/code> (note the order)<\/td><\/tr>\n<tr><td>Minutes between<\/td><td><code>DATEDIFF(minute, a, b)<\/code><\/td><td><code>(unix_timestamp(b) - unix_timestamp(a)) / 60<\/code><\/td><\/tr>\n<tr><td>Start of day or week<\/td><td><code>DATE_TRUNC('week', t)<\/code><\/td><td><code>date_trunc('week', t)<\/code><\/td><\/tr>\n<tr><td>Filter on a window function<\/td><td>CTE, then <code>WHERE rn = 1<\/code><\/td><td>CTE, or <code>QUALIFY<\/code> on Databricks<\/td><\/tr>\n<tr><td>Integer division <code>5 / 2<\/code><\/td><td>2<\/td><td>2.5<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<\/details>\n<\/div>\n\n<p class=\"lead\">Conditional aggregation answers most funnel and retention questions in one pass: put the condition inside the aggregate.<\/p>\n<pre><code>COUNT(DISTINCT CASE WHEN event_name = 'click' THEN user_id END) AS clickers<\/code><\/pre>\n<p>For retention, LEFT JOIN users to events so users with no later activity still count in the cohort, then flag the activity you care about.<\/p>\n<div class=\"analogy\"><b>Talk like a practitioner:<\/b> in the interview, mention the definition choices out loud: distinct users or events, calendar day or 24 hours, and how you treat users with no events.<\/div>\n", "cells": [{"id": "s-funnel", "kind": "sql", "title": "Exercise: view to click to save funnel", "prompt": "Return one row with viewers, clickers and savers (distinct users who did each event).", "starter": "SELECT event_name, COUNT(*)\nFROM events\nGROUP BY event_name;\n", "solution": "SELECT\n  COUNT(DISTINCT CASE WHEN event_name = 'view'  THEN user_id END) AS viewers,\n  COUNT(DISTINCT CASE WHEN event_name = 'click' THEN user_id END) AS clickers,\n  COUNT(DISTINCT CASE WHEN event_name = 'save'  THEN user_id END) AS savers\nFROM events;\n", "hint": "One SELECT, three COUNT(DISTINCT CASE WHEN event_name = '...' THEN user_id END) columns, no GROUP BY.", "expected": {"cols": ["viewers", "clickers", "savers"], "rows": [[5, 4, 3]]}}, {"id": "s-d1", "kind": "sql", "title": "Exercise: D1 retention by signup cohort", "prompt": "For each signup_date: cohort_size and d1_retained (users with any event on the day after signup).", "starter": "SELECT u.signup_date, COUNT(*) AS cohort_size\nFROM users u\nGROUP BY u.signup_date;\n", "solution": "SELECT u.signup_date,\n       COUNT(DISTINCT u.user_id) AS cohort_size,\n       COUNT(DISTINCT CASE WHEN e.event_time::date = DATEADD(day, 1, u.signup_date)\n                           THEN u.user_id END) AS d1_retained\nFROM users u\nLEFT JOIN events e ON e.user_id = u.user_id\nGROUP BY u.signup_date;\n", "hint": "LEFT JOIN events, keep COUNT(DISTINCT u.user_id) for the cohort, and add COUNT(DISTINCT CASE WHEN e.event_time::date = DATEADD(day, 1, u.signup_date) THEN u.user_id END). In Spark: date_add(signup_date, 1).", "expected": {"cols": ["signup_date", "cohort_size", "d1_retained"], "rows": [["2026-11-01", 2, 1], ["2026-11-02", 2, 1], ["2026-11-03", 1, 0]]}}], "quiz": [{"q": "Your retention query joins users to events and the cohort sizes look too big. Most likely cause?", "options": ["Join fan-out: one user matches many events, so COUNT(*) counts events, not users", "LEFT JOIN drops users", "DATE() is wrong"], "answer": 0, "why": "Joining one-to-many multiplies rows. Count DISTINCT user_id, or aggregate events per user before joining."}]}, {"id": "d2-islands", "title": "Stretch: streaks (gaps and islands)", "mins": 30, "body": "\n<div class=\"tables\">\n<p class=\"small\"><b>Practice tables<\/b> (every SQL cell runs against these):<\/p>\n<p class=\"small\"><code>users(user_id, country, signup_date)<\/code>: 5 users signed up Nov 1 to 3.<br>\n<code>events(user_id, event_time, event_name, item_id)<\/code>: 22 events, <code>event_name<\/code> is view, click or save.<\/p>\n<details><summary class=\"small\"><b>Write Redshift SQL here.<\/b> What's supported, and how does it look in Spark SQL?<\/summary>\n<p class=\"small\">Queries run on SQLite in your browser with a Redshift layer on top, so Redshift syntax works: <code>::date<\/code>, <code>CAST(x AS DATE)<\/code>, <code>DATEADD<\/code>, <code>DATEDIFF<\/code>, <code>DATE_TRUNC<\/code>, <code>EXTRACT<\/code> / <code>DATE_PART<\/code>, <code>NVL<\/code>, <code>ILIKE<\/code>, <code>GETDATE()<\/code>. Not supported: <code>QUALIFY<\/code> (use a CTE), <code>LISTAGG<\/code>.<\/p>\n<div class=\"scroll\"><table class=\"cmp\"><thead><tr><th>Task<\/th><th>Redshift (here)<\/th><th>Spark SQL<\/th><\/tr><\/thead><tbody>\n<tr><td>Date from a timestamp<\/td><td><code>t::date<\/code><\/td><td><code>to_date(t)<\/code><\/td><\/tr>\n<tr><td>Add 1 day<\/td><td><code>DATEADD(day, 1, t)<\/code><\/td><td><code>date_add(t, 1)<\/code><\/td><\/tr>\n<tr><td>Days between<\/td><td><code>DATEDIFF(day, a, b)<\/code><\/td><td><code>datediff(b, a)<\/code> (note the order)<\/td><\/tr>\n<tr><td>Minutes between<\/td><td><code>DATEDIFF(minute, a, b)<\/code><\/td><td><code>(unix_timestamp(b) - unix_timestamp(a)) / 60<\/code><\/td><\/tr>\n<tr><td>Start of day or week<\/td><td><code>DATE_TRUNC('week', t)<\/code><\/td><td><code>date_trunc('week', t)<\/code><\/td><\/tr>\n<tr><td>Filter on a window function<\/td><td>CTE, then <code>WHERE rn = 1<\/code><\/td><td>CTE, or <code>QUALIFY<\/code> on Databricks<\/td><\/tr>\n<tr><td>Integer division <code>5 / 2<\/code><\/td><td>2<\/td><td>2.5<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<\/details>\n<\/div>\n\n<p class=\"lead\">\"Longest streak of consecutive active days\" is the gaps-and-islands trick. Subtract a row number from the date: consecutive days produce the same result, so you can group on it.<\/p>\n<table class=\"cmp\"><thead><tr><th>day<\/th><th>row_number<\/th><th>day minus row_number<\/th><\/tr><\/thead><tbody>\n<tr><td>Nov 1<\/td><td>1<\/td><td>Oct 31<\/td><\/tr><tr><td>Nov 2<\/td><td>2<\/td><td>Oct 31<\/td><\/tr><tr><td>Nov 3<\/td><td>3<\/td><td>Oct 31<\/td><\/tr><tr><td>Nov 6<\/td><td>4<\/td><td>Nov 2 (new streak)<\/td><\/tr>\n<\/tbody><\/table>\n", "cells": [{"id": "s-streak", "kind": "sql", "title": "Exercise: longest streak per user", "prompt": "Return user_id and longest_streak (most consecutive days with at least one event).", "starter": "SELECT DISTINCT user_id, event_time::date AS day\nFROM events\nORDER BY user_id, day;\n", "solution": "WITH d AS (\n  SELECT DISTINCT user_id, event_time::date AS day FROM events\n),\ng AS (\n  SELECT user_id, day,\n         DATEADD(day, -ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY day), day) AS grp\n  FROM d\n)\nSELECT user_id, MAX(cnt) AS longest_streak\nFROM (SELECT user_id, grp, COUNT(*) AS cnt FROM g GROUP BY user_id, grp)\nGROUP BY user_id;\n", "hint": "Distinct user-days, then DATEADD(day, -ROW_NUMBER() OVER (PARTITION BY user_id ORDER BY day), day) as a group key: consecutive days land on the same date. Count per group, take the MAX per user. Spark: date_sub(day, row_number).", "expected": {"cols": ["user_id", "longest_streak"], "rows": [["u1", 3], ["u2", 1], ["u3", 3], ["u4", 1], ["u5", 1]]}}], "quiz": []}, {"id": "d2-spark", "title": "Spark SQL and making queries fast", "mins": 40, "body": "\n<p class=\"lead\">For a Staff or Senior screen, writing a correct query isn't enough. Expect the follow-up \"this table has billions of rows; how do you make it fast?\" Here's what to say.<\/p>\n<table class=\"cmp\"><thead><tr><th>Idea<\/th><th>What it means<\/th><th>What to say<\/th><\/tr><\/thead><tbody>\n<tr><td>Partition pruning<\/td><td>Tables are split into folders by a column, usually date<\/td><td>\"Filter on the partition column, dt, so Spark reads only those folders.\"<\/td><\/tr>\n<tr><td>Predicate pushdown and column pruning<\/td><td>Parquet skips columns and row groups you don't need<\/td><td>\"Select only the columns I need and filter early, never SELECT *.\"<\/td><\/tr>\n<tr><td>Broadcast join<\/td><td>Send a small table to every worker instead of shuffling the big one<\/td><td>\"users is small, so I'd broadcast it: /*+ BROADCAST(u) */.\"<\/td><\/tr>\n<tr><td>Skew<\/td><td>One key holds most rows, so one worker does all the work<\/td><td>\"I'd check for hot keys, salt them, or handle them separately.\"<\/td><\/tr>\n<tr><td>Shuffle<\/td><td>Moving data between workers for GROUP BY, JOIN, window functions<\/td><td>\"Aggregate before joining to shrink what gets shuffled.\"<\/td><\/tr>\n<tr><td>Fan-out<\/td><td>One-to-many joins multiply rows<\/td><td>\"Check the grain on both sides before joining.\"<\/td><\/tr>\n<\/tbody><\/table>\n<p><b>Spark SQL for nested event data<\/b> (what \"nested data\" in the JD most likely means):<\/p>\n<pre><code>-- struct field access\nSELECT event.props.page FROM raw_events;\n\n-- one row per array element\nSELECT user_id, item\nFROM raw_events\nLATERAL VIEW explode(event.items) t AS item;\n\n-- parse a JSON string column\nSELECT from_json(payload, 'page STRING, items ARRAY&lt;STRING&gt;') AS p FROM raw;\nSELECT get_json_object(payload, '$.page') FROM raw;<\/code><\/pre>\n<table class=\"cmp\"><thead><tr><th>Redshift (this course)<\/th><th>Spark SQL<\/th><\/tr><\/thead><tbody>\n<tr><td><code>DATEADD(day, 1, t)<\/code><\/td><td><code>date_add(t, 1)<\/code><\/td><\/tr>\n<tr><td><code>DATEDIFF(day, b, a)<\/code><\/td><td><code>datediff(a, b)<\/code> (days) or <code>unix_timestamp<\/code> difference (seconds)<\/td><\/tr>\n<tr><td><code>SUPER<\/code> type with PartiQL, <code>LISTAGG<\/code><\/td><td><code>explode<\/code>, <code>collect_list<\/code>, <code>array_contains<\/code><\/td><\/tr>\n<tr><td>CTE plus filter on rn (Redshift also has <code>QUALIFY<\/code>; this course doesn't)<\/td><td>Same, or <code>QUALIFY rn = 1<\/code> on Databricks<\/td><\/tr>\n<\/tbody><\/table>\n", "cells": [], "quiz": [{"q": "Your query on a 5 TB events table partitioned by dt is slow. First thing to check?", "options": ["Whether the WHERE clause filters on dt so partitions get pruned", "Add more workers", "Rewrite it in Python"], "answer": 0, "why": "Without a filter on the partition column, Spark scans every partition. Pruning is the cheapest, biggest win."}, {"q": "Joining a 2 billion row events table to a 50,000 row items table. Best join strategy?", "options": ["Shuffle both tables", "Broadcast the small items table", "Cross join"], "answer": 1, "why": "A broadcast join copies the small table to every worker, so the big table never moves."}, {"q": "One job stage takes 2 hours while every other task finishes in 2 minutes. Likely cause?", "options": ["Data skew on a hot key", "Too few columns", "The table is partitioned"], "answer": 0, "why": "One straggler task usually means one key (often a null or a bot user) holds a huge share of rows."}, {"q": "Which turns an array column into one row per element in Spark SQL?", "options": ["collect_list", "explode", "from_json"], "answer": 1, "why": "explode goes from array to rows; collect_list goes the other way, from rows to an array."}]}]}, {"id": "d3", "title": "Day 3", "theme": "pandas, PySpark and a mock interview", "goal": "Clean and reshape data in pandas, translate it to PySpark, then run a timed mock round.", "lessons": [{"id": "d3-clean", "title": "pandas: inspect and clean", "mins": 35, "body": "\n<p class=\"lead\">A pandas DataFrame is a table in memory. Cleaning questions test whether you check the data before trusting it, which you already do every day.<\/p>\n<pre><code>import pandas as pd\ndf.head(); df.info(); df.describe()          # look first\ndf.isna().sum()                               # nulls per column\ndf[\"country\"] = df[\"country\"].str.strip().str.upper()\ndf[\"country\"] = df[\"country\"].fillna(\"UNKNOWN\")\ndf[\"signup_date\"] = pd.to_datetime(df[\"signup_date\"])\ndf = df.drop_duplicates(subset=\"user_id\", keep=\"first\")<\/code><\/pre>\n<div class=\"analogy\"><b>Order matters:<\/b> strip and standardize text <i>before<\/i> you dedupe or group, or \" us\" and \"US\" count as different countries. Saying that out loud scores points.<\/div>\n<p class=\"small\">The first pandas run downloads pandas (about 15 MB more). Give it 20 seconds.<\/p>\n", "cells": [{"id": "p-clean", "kind": "pd", "title": "Exercise: clean a users table", "prompt": "clean(df) should: strip spaces and upper-case country, fill missing country with 'UNKNOWN', parse signup_date to datetime, and drop duplicate user_id rows keeping the first. Return the cleaned DataFrame.", "starter": "import pandas as pd\n\nraw = pd.DataFrame({\n    'user_id': ['u1', 'u2', 'u2', 'u3', 'u4'],\n    'country': [' us', 'JP ', 'JP', None, 'Us'],\n    'signup_date': ['2026-11-01', '2026-11-01', '2026-11-01', '2026-11-02', '2026-11-03'],\n})\n\ndef clean(df):\n    df = df.copy()\n    # your code here\n    return df\n\nprint(clean(raw))\n", "solution": "import pandas as pd\n\nraw = pd.DataFrame({\n    'user_id': ['u1', 'u2', 'u2', 'u3', 'u4'],\n    'country': [' us', 'JP ', 'JP', None, 'Us'],\n    'signup_date': ['2026-11-01', '2026-11-01', '2026-11-01', '2026-11-02', '2026-11-03'],\n})\n\ndef clean(df):\n    df = df.copy()\n    df['country'] = df['country'].str.strip().str.upper().fillna('UNKNOWN')\n    df['signup_date'] = pd.to_datetime(df['signup_date'])\n    df = df.drop_duplicates(subset='user_id', keep='first')\n    return df\n\nprint(clean(raw))\n", "tests": "out = clean(raw)\ncheck('row count after dedup', len(out), 4)\ncheck('countries', sorted(out['country'].tolist()), ['JP','UNKNOWN','US','US'])\ncheck('signup_date is datetime', str(out['signup_date'].dtype).startswith('datetime64'), True)\ncheck('raw left unchanged', len(raw), 5)\n", "hint": "Chain .str.strip().str.upper().fillna('UNKNOWN') on the country column, use pd.to_datetime, then drop_duplicates(subset='user_id').", "example_output": "  user_id  country signup_date\n0      u1       US  2026-11-01\n1      u2       JP  2026-11-01\n3      u3  UNKNOWN  2026-11-02\n4      u4       US  2026-11-03"}], "quiz": []}, {"id": "d3-reshape", "title": "pandas: group, join, explode", "mins": 35, "body": "\n<p class=\"lead\">Three moves cover most pandas reshaping: <code>groupby<\/code> (GROUP BY), <code>merge<\/code> (JOIN) and <code>explode<\/code> (one row per list item).<\/p>\n<table class=\"cmp\"><thead><tr><th>SQL<\/th><th>pandas<\/th><\/tr><\/thead><tbody>\n<tr><td>GROUP BY a, COUNT(DISTINCT b)<\/td><td><code>df.groupby(\"a\")[\"b\"].nunique()<\/code><\/td><\/tr>\n<tr><td>Several aggregates<\/td><td><code>df.groupby(\"a\").agg(n=(\"b\", \"count\"), total=(\"c\", \"sum\"))<\/code><\/td><\/tr>\n<tr><td>LEFT JOIN ... ON key<\/td><td><code>left.merge(right, on=\"key\", how=\"left\")<\/code><\/td><\/tr>\n<tr><td>LATERAL VIEW explode(items)<\/td><td><code>df.explode(\"items\")<\/code><\/td><\/tr>\n<tr><td>Pivot<\/td><td><code>df.pivot_table(index=\"a\", columns=\"b\", values=\"c\", aggfunc=\"sum\")<\/code><\/td><\/tr>\n<\/tbody><\/table>\n<p>Add <code>.reset_index()<\/code> after a groupby to turn the result back into a normal table.<\/p>\n", "cells": [{"id": "p-dau", "kind": "pd", "title": "Exercise: daily active users by country", "prompt": "dau(events, users) returns a DataFrame with columns country, date, dau (distinct users with an event that day), sorted by country then date.", "starter": "import pandas as pd\n\nevents = pd.DataFrame({\n    'user_id': ['u1','u1','u2','u3','u1','u3'],\n    'event_time': ['2026-11-01 09:00','2026-11-01 10:00','2026-11-01 12:00','2026-11-02 07:00','2026-11-02 08:00','2026-11-02 09:00'],\n})\nusers = pd.DataFrame({'user_id': ['u1','u2','u3'], 'country': ['US','JP','US']})\n\ndef dau(events, users):\n    pass\n\nprint(dau(events, users))\n", "solution": "import pandas as pd\n\nevents = pd.DataFrame({\n    'user_id': ['u1','u1','u2','u3','u1','u3'],\n    'event_time': ['2026-11-01 09:00','2026-11-01 10:00','2026-11-01 12:00','2026-11-02 07:00','2026-11-02 08:00','2026-11-02 09:00'],\n})\nusers = pd.DataFrame({'user_id': ['u1','u2','u3'], 'country': ['US','JP','US']})\n\ndef dau(events, users):\n    e = events.merge(users, on='user_id', how='left')\n    e['date'] = pd.to_datetime(e['event_time']).dt.strftime('%Y-%m-%d')\n    out = (e.groupby(['country', 'date'])['user_id'].nunique()\n             .reset_index(name='dau')\n             .sort_values(['country', 'date'])\n             .reset_index(drop=True))\n    return out\n\nprint(dau(events, users))\n", "tests": "out = dau(events, users)\nrows = [(r.country, str(r.date)[:10], int(r.dau)) for r in out.itertuples()]\ncheck('columns', list(out.columns), ['country','date','dau'])\ncheck('values', rows, [('JP','2026-11-01',1), ('US','2026-11-01',1), ('US','2026-11-02',2)])\n", "hint": "merge users onto events, make a date column from event_time, then groupby(['country','date'])['user_id'].nunique().reset_index(name='dau').", "example_output": "  country        date  dau\n0      JP  2026-11-01    1\n1      US  2026-11-01    1\n2      US  2026-11-02    2"}, {"id": "p-explode", "kind": "pd", "title": "Exercise: explode saved items", "prompt": "explode_items(df) turns the items list column into one row per item, drops rows with empty lists, and returns columns user and item with a clean 0..n index.", "starter": "import pandas as pd\n\nsaves = pd.DataFrame({'user': ['u1','u2','u3'], 'items': [['p1','p2'], [], ['p9']]})\n\ndef explode_items(df):\n    pass\n\nprint(explode_items(saves))\n", "solution": "import pandas as pd\n\nsaves = pd.DataFrame({'user': ['u1','u2','u3'], 'items': [['p1','p2'], [], ['p9']]})\n\ndef explode_items(df):\n    out = df.explode('items').dropna(subset=['items'])\n    out = out.rename(columns={'items': 'item'})[['user', 'item']]\n    return out.reset_index(drop=True)\n\nprint(explode_items(saves))\n", "tests": "out = explode_items(saves)\ncheck('columns', list(out.columns), ['user','item'])\ncheck('rows', list(map(tuple, out.values.tolist())), [('u1','p1'),('u1','p2'),('u3','p9')])\ncheck('clean index', list(out.index), [0,1,2])\n", "hint": "df.explode('items') turns an empty list into NaN, so follow it with dropna(subset=['items']), rename the column, and reset_index(drop=True).", "example_output": "  user item\n0   u1   p1\n1   u1   p2\n2   u3   p9"}], "quiz": []}, {"id": "d3-pyspark", "title": "PySpark: the same moves at scale", "mins": 30, "body": "\n<p class=\"lead\">PySpark looks like pandas but runs lazily across many machines. Nothing executes until an action like <code>.show()<\/code>, <code>.count()<\/code> or <code>.write<\/code>. You can't run Spark in this page, so learn the translation and the \"why\".<\/p>\n<table class=\"cmp\"><thead><tr><th>pandas<\/th><th>PySpark<\/th><\/tr><\/thead><tbody>\n<tr><td><code>df[df.x &gt; 1]<\/code><\/td><td><code>df.filter(F.col(\"x\") &gt; 1)<\/code><\/td><\/tr>\n<tr><td><code>df[\"y\"] = ...<\/code><\/td><td><code>df = df.withColumn(\"y\", ...)<\/code><\/td><\/tr>\n<tr><td><code>groupby(\"a\").agg(...)<\/code><\/td><td><code>df.groupBy(\"a\").agg(F.countDistinct(\"b\").alias(\"n\"))<\/code><\/td><\/tr>\n<tr><td><code>merge(..., how=\"left\")<\/code><\/td><td><code>df.join(other, \"key\", \"left\")<\/code><\/td><\/tr>\n<tr><td><code>explode(\"items\")<\/code><\/td><td><code>df.withColumn(\"item\", F.explode(\"items\"))<\/code><\/td><\/tr>\n<tr><td><code>drop_duplicates(\"id\")<\/code><\/td><td><code>df.dropDuplicates([\"id\"])<\/code><\/td><\/tr>\n<tr><td>Window<\/td><td><code>w = Window.partitionBy(\"u\").orderBy(\"t\")<\/code>; <code>F.row_number().over(w)<\/code><\/td><\/tr>\n<tr><td><code>to_csv<\/code><\/td><td><code>df.write.partitionBy(\"dt\").mode(\"overwrite\").parquet(path)<\/code><\/td><\/tr>\n<\/tbody><\/table>\n<pre><code>from pyspark.sql import functions as F, Window\n\nlatest = (events\n  .withColumn(\"rn\", F.row_number().over(\n      Window.partitionBy(\"user_id\").orderBy(F.col(\"event_time\").desc())))\n  .filter(\"rn = 1\"))<\/code><\/pre>\n<div class=\"analogy\"><b>Analogy:<\/b> pandas is cooking in your own kitchen: immediate, but limited to one stove. PySpark is writing a recipe for a restaurant kitchen: nothing happens until the order comes in, then many cooks run it in parallel.<\/div>\n", "cells": [], "quiz": [{"q": "You chain five withColumn calls in PySpark, then nothing seems to run. Why?", "options": ["Spark is lazy; transformations run only when an action such as show() or write is called", "withColumn is broken", "You need pandas"], "answer": 0, "why": "Transformations build a plan. Actions trigger it. That lets Spark optimize the whole plan at once."}, {"q": "Which PySpark call matches pandas drop_duplicates(subset='user_id')?", "options": ["df.distinct()", "df.dropDuplicates(['user_id'])", "df.filter('user_id')"], "answer": 1, "why": "distinct() dedupes on all columns; dropDuplicates takes a subset."}]}, {"id": "d3-mock", "title": "Timed mock interview", "mins": 60, "body": "\n<p class=\"lead\">Two fresh problems, 25 minutes each, like the real round. Start the timer, talk out loud as if someone is listening, and don't open the solution until time's up.<\/p>\n<div id=\"timer\" class=\"timer\"><span id=\"tclock\">25:00<\/span><button type=\"button\" id=\"tstart\">Start 25 min<\/button><button type=\"button\" id=\"treset\" class=\"ghost\">Reset<\/button><\/div>\n<ol class=\"talk\">\n<li><b>Clarify:<\/b> restate it, ask about empty input, ties, output format.<\/li>\n<li><b>Example:<\/b> walk a tiny input by hand.<\/li>\n<li><b>Brute force first,<\/b> name its Big-O, then improve.<\/li>\n<li><b>Code<\/b> while narrating.<\/li>\n<li><b>Test<\/b> your example and one edge case.<\/li>\n<li><b>Complexity:<\/b> say time and space.<\/li>\n<li><b>Scale follow-up:<\/b> \"what if it doesn't fit in memory?\" Partition by key, aggregate in Spark, write partitioned output.<\/li>\n<\/ol>\n", "cells": [{"id": "m-py", "kind": "py", "title": "Mock 1 (Python): each user's most saved item", "prompt": "saves is a list of (user, item) pairs. Return a dict mapping each user to the item they saved most often. Ties go to the alphabetically smaller item.", "starter": "def top_item_per_user(saves):\n    pass\n", "solution": "from collections import defaultdict, Counter\n\ndef top_item_per_user(saves):\n    by_user = defaultdict(Counter)\n    for user, item in saves:\n        by_user[user][item] += 1\n    return {u: min(c, key=lambda p: (-c[p], p)) for u, c in by_user.items()}\n", "tests": "s = [('u1','p1'),('u1','p2'),('u1','p1'),('u2','p9'),('u2','p3'),('u3','b'),('u3','a')]\ncheck('basic and ties', top_item_per_user(s), {'u1':'p1','u2':'p3','u3':'a'})\ncheck('empty', top_item_per_user([]), {})\n", "hint": "Group by user into a Counter of items: defaultdict(Counter). Then for each user pick min(counter, key=lambda p: (-counter[p], p)).", "examples": [["top_item_per_user([('u1','p1'),('u1','p2'),('u1','p1'),('u2','p9'),('u2','p3')])", "{'u1': 'p1', 'u2': 'p3'}"]], "example_note": "u1 saved p1 twice. u2 saved p9 and p3 once each, so the tie goes to p3."}, {"id": "m-sql", "kind": "sql", "title": "Mock 2 (SQL): most active user per country", "prompt": "For each country, return country, user_id and events for the user with the most events. Ties go to the smaller user_id. Countries whose users have no events can be skipped.", "starter": "-- tables: users, events\n", "solution": "WITH per_user AS (\n  SELECT u.country, u.user_id, COUNT(*) AS events\n  FROM users u\n  JOIN events e ON e.user_id = u.user_id\n  GROUP BY u.country, u.user_id\n),\nranked AS (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY country ORDER BY events DESC, user_id) AS rn\n  FROM per_user\n)\nSELECT country, user_id, events FROM ranked WHERE rn = 1;\n", "hint": "Aggregate events per (country, user_id) first, then ROW_NUMBER() OVER (PARTITION BY country ORDER BY events DESC, user_id) and keep rn = 1.", "expected": {"cols": ["country", "user_id", "events"], "rows": [["FR", "u4", 1], ["JP", "u2", 4], ["US", "u1", 7]]}}], "quiz": []}, {"id": "d3-ready", "title": "Interview-day checklist", "mins": 15, "body": "\n<p class=\"lead\">You've done the work. These are the things that decide close calls.<\/p>\n<ul class=\"checks\">\n<li>Ask your recruiter the format in writing: general coding or data-focused, Python only or SQL too, CoderPad or Karat, AI tools allowed or not.<\/li>\n<li>Ask whether someone from the hiring team can run the technical round, so it reflects the actual work.<\/li>\n<li>Practice in a plain editor with no autocomplete, since CoderPad has none.<\/li>\n<li>Keep a one-line opener ready that says what you build and who relies on it.<\/li>\n<li>When stuck, think out loud and ask for a hint. Taking a hint costs less than going silent.<\/li>\n<li>End every problem with complexity and a scale follow-up. That's where your pipeline experience shows.<\/li>\n<li>Redo every exercise you needed the solution for, from memory, the night before.<\/li>\n<\/ul>\n", "cells": [], "quiz": []}]}], "seed": "\nCREATE TABLE users (user_id TEXT, country TEXT, signup_date TEXT);\nINSERT INTO users VALUES\n ('u1','US','2026-11-01'),('u2','JP','2026-11-01'),('u3','US','2026-11-02'),\n ('u4','FR','2026-11-02'),('u5','US','2026-11-03');\nCREATE TABLE events (user_id TEXT, event_time TEXT, event_name TEXT, item_id TEXT);\nINSERT INTO events VALUES\n ('u1','2026-11-01 09:00:00','view','p1'),('u1','2026-11-01 09:05:00','click','p1'),\n ('u1','2026-11-01 09:06:00','save','p1'),('u1','2026-11-01 09:50:00','view','p2'),\n ('u1','2026-11-02 10:00:00','view','p3'),('u1','2026-11-03 08:00:00','view','p1'),\n ('u1','2026-11-03 08:10:00','click','p1'),\n ('u2','2026-11-01 12:00:00','view','p2'),('u2','2026-11-01 12:20:00','view','p3'),\n ('u2','2026-11-01 12:21:00','click','p3'),('u2','2026-11-04 18:00:00','view','p1'),\n ('u3','2026-11-02 07:00:00','view','p1'),('u3','2026-11-02 07:01:00','view','p1'),\n ('u3','2026-11-02 07:02:00','click','p1'),('u3','2026-11-03 07:30:00','view','p2'),\n ('u3','2026-11-04 07:45:00','view','p3'),('u3','2026-11-04 07:46:00','save','p3'),\n ('u4','2026-11-02 20:00:00','view','p2'),\n ('u5','2026-11-03 11:00:00','view','p4'),('u5','2026-11-03 11:40:00','view','p4'),\n ('u5','2026-11-03 11:41:00','click','p4'),('u5','2026-11-03 11:42:00','save','p4');\n", "practice": {"users": {"cols": ["user_id", "country", "signup_date"], "rows": [["u1", "US", "2026-11-01"], ["u2", "JP", "2026-11-01"], ["u3", "US", "2026-11-02"], ["u4", "FR", "2026-11-02"], ["u5", "US", "2026-11-03"]]}, "events": {"cols": ["user_id", "event_time", "event_name", "item_id"], "rows": [["u1", "2026-11-01 09:00:00", "view", "p1"], ["u1", "2026-11-01 09:05:00", "click", "p1"], ["u1", "2026-11-01 09:06:00", "save", "p1"], ["u1", "2026-11-01 09:50:00", "view", "p2"], ["u1", "2026-11-02 10:00:00", "view", "p3"], ["u1", "2026-11-03 08:00:00", "view", "p1"], ["u1", "2026-11-03 08:10:00", "click", "p1"], ["u2", "2026-11-01 12:00:00", "view", "p2"], ["u2", "2026-11-01 12:20:00", "view", "p3"], ["u2", "2026-11-01 12:21:00", "click", "p3"], ["u2", "2026-11-04 18:00:00", "view", "p1"], ["u3", "2026-11-02 07:00:00", "view", "p1"], ["u3", "2026-11-02 07:01:00", "view", "p1"], ["u3", "2026-11-02 07:02:00", "click", "p1"], ["u3", "2026-11-03 07:30:00", "view", "p2"], ["u3", "2026-11-04 07:45:00", "view", "p3"], ["u3", "2026-11-04 07:46:00", "save", "p3"], ["u4", "2026-11-02 20:00:00", "view", "p2"], ["u5", "2026-11-03 11:00:00", "view", "p4"], ["u5", "2026-11-03 11:40:00", "view", "p4"], ["u5", "2026-11-03 11:41:00", "click", "p4"], ["u5", "2026-11-03 11:42:00", "save", "p4"]]}}, "sqlcompat": "# Redshift-style SQL on top of SQLite.\n# _translate() rewrites Redshift syntax SQLite can't parse; _register() adds Redshift functions.\n# The same source runs locally (tests, build) and in the browser (Pyodide).\nimport re\nfrom datetime import datetime, timedelta\n\n_PARTS = {\n    'year': 'year', 'years': 'year', 'y': 'year', 'yr': 'year', 'yrs': 'year',\n    'quarter': 'quarter', 'quarters': 'quarter', 'qtr': 'quarter',\n    'month': 'month', 'months': 'month', 'mon': 'month', 'mons': 'month',\n    'week': 'week', 'weeks': 'week', 'w': 'week',\n    'day': 'day', 'days': 'day', 'd': 'day',\n    'hour': 'hour', 'hours': 'hour', 'h': 'hour', 'hr': 'hour', 'hrs': 'hour',\n    'minute': 'minute', 'minutes': 'minute', 'm': 'minute', 'min': 'minute', 'mins': 'minute',\n    'second': 'second', 'seconds': 'second', 's': 'second', 'sec': 'second', 'secs': 'second',\n    'dow': 'dow', 'dayofweek': 'dow', 'doy': 'doy', 'dayofyear': 'doy', 'epoch': 'epoch',\n}\n_PART_RE = '|'.join(sorted(_PARTS, key=len, reverse=True))\n_CASTS = {\n    'date': 'DATE({x})', 'timestamp': '{x}', 'timestamptz': '{x}',\n    'int': 'CAST({x} AS INTEGER)', 'integer': 'CAST({x} AS INTEGER)', 'bigint': 'CAST({x} AS INTEGER)',\n    'smallint': 'CAST({x} AS INTEGER)', 'float': 'CAST({x} AS REAL)', 'real': 'CAST({x} AS REAL)',\n    'decimal': 'CAST({x} AS REAL)', 'numeric': 'CAST({x} AS REAL)', 'double': 'CAST({x} AS REAL)',\n    'varchar': 'CAST({x} AS TEXT)', 'text': 'CAST({x} AS TEXT)', 'char': 'CAST({x} AS TEXT)',\n}\n\n\ndef _operand_start(q, end):\n    \"\"\"Index where the operand ending at q[end-1] starts (identifier, quoted string or parenthesized group).\"\"\"\n    i = end - 1\n    while i >= 0 and q[i] == ' ':\n        i -= 1\n    if i < 0:\n        return None\n    if q[i] == ')':\n        depth = 0\n        while i >= 0:\n            if q[i] == ')':\n                depth += 1\n            elif q[i] == '(':\n                depth -= 1\n                if depth == 0:\n                    break\n            i -= 1\n        if i < 0:\n            return None\n        # include a function name directly before the parenthesis\n        j = i - 1\n        while j >= 0 and (q[j].isalnum() or q[j] in '_.'):\n            j -= 1\n        return j + 1\n    if q[i] == \"'\":\n        j = i - 1\n        while j >= 0 and q[j] != \"'\":\n            j -= 1\n        return j if j >= 0 else None\n    j = i\n    while j >= 0 and (q[j].isalnum() or q[j] in '_.'):\n        j -= 1\n    return j + 1 if j + 1 <= i else None\n\n\ndef _translate(q):\n    # DATEADD(day, ...) -> DATEADD('day', ...): unquoted date parts would read as columns in SQLite\n    q = re.sub(r'\\b(DATEADD|DATEDIFF|DATE_ADD|DATE_DIFF|DATE_PART|DATE_TRUNC)\\s*\\(\\s*(' + _PART_RE + r')\\s*,',\n               lambda m: f\"{m.group(1)}('{_PARTS[m.group(2).lower()]}',\", q, flags=re.I)\n    # EXTRACT(hour FROM t) -> DATE_PART('hour', t)\n    q = re.sub(r'\\bEXTRACT\\s*\\(\\s*(' + _PART_RE + r')\\s+FROM\\s+',\n               lambda m: f\"DATE_PART('{_PARTS[m.group(1).lower()]}', \", q, flags=re.I)\n    # CAST(x AS DATE) -> DATE(x): plain SQLite would turn '2026-11-01' into the number 2026\n    q = re.sub(r'\\bCAST\\s*\\(([^()]*?(?:\\([^()]*\\))?[^()]*?)\\s+AS\\s+DATE\\s*\\)', r'DATE(\\1)', q, flags=re.I)\n    q = re.sub(r'\\bCAST\\s*\\(([^()]*?(?:\\([^()]*\\))?[^()]*?)\\s+AS\\s+TIMESTAMP\\s*\\)', r'(\\1)', q, flags=re.I)\n    q = re.sub(r'\\bILIKE\\b', 'LIKE', q, flags=re.I)\n    q = re.sub(r'\\bGETDATE\\s*\\(\\s*\\)', \"GETDATE()\", q, flags=re.I)\n    # x::type casts\n    cast_re = re.compile(r'::\\s*(double\\s+precision|' + '|'.join(_CASTS) + r')\\b(\\s*\\(\\s*\\d+(\\s*,\\s*\\d+)?\\s*\\))?', re.I)\n    while True:\n        m = cast_re.search(q)\n        if not m:\n            break\n        start = _operand_start(q, m.start())\n        if start is None:\n            break\n        typ = m.group(1).lower().split()[0]\n        operand = q[start:m.start()].strip()\n        q = q[:start] + _CASTS[typ].format(x=operand) + q[m.end():]\n    return q\n\n\ndef _parse(t):\n    if t is None:\n        return None, False\n    s = str(t).strip().replace('T', ' ')\n    if len(s) == 10:\n        return datetime.strptime(s, '%Y-%m-%d'), True\n    s = s[:19]\n    for fmt in ('%Y-%m-%d %H:%M:%S', '%Y-%m-%d %H:%M'):\n        try:\n            return datetime.strptime(s, fmt), False\n        except ValueError:\n            pass\n    raise ValueError(f'not a date or timestamp: {t!r}')\n\n\ndef _fmt(dt, date_only):\n    return dt.strftime('%Y-%m-%d') if date_only else dt.strftime('%Y-%m-%d %H:%M:%S')\n\n\ndef _add_months(dt, n):\n    y, m = divmod(dt.month - 1 + n, 12)\n    y += dt.year\n    m += 1\n    for d in (dt.day, 30, 29, 28):\n        try:\n            return dt.replace(year=y, month=m, day=d)\n        except ValueError:\n            continue\n\n\ndef _part(p):\n    key = str(p).strip().strip(\"'\").lower()\n    if key not in _PARTS:\n        raise ValueError(f'unknown date part: {p!r}')\n    return _PARTS[key]\n\n\ndef _dateadd(part, n, t):\n    if part is None or n is None or t is None:\n        return None\n    p, n = _part(part), int(n)\n    dt, date_only = _parse(t)\n    if p in ('year', 'quarter', 'month'):\n        dt = _add_months(dt, n * {'year': 12, 'quarter': 3, 'month': 1}[p])\n    else:\n        dt = dt + timedelta(**{p + 's' if p != 'week' else 'weeks': n})\n    keep_date = date_only and p in ('year', 'quarter', 'month', 'week', 'day')\n    return _fmt(dt, keep_date)\n\n\ndef _trunc(dt, p):\n    if p == 'year':\n        return dt.replace(month=1, day=1, hour=0, minute=0, second=0)\n    if p == 'quarter':\n        return dt.replace(month=(dt.month - 1) // 3 * 3 + 1, day=1, hour=0, minute=0, second=0)\n    if p == 'month':\n        return dt.replace(day=1, hour=0, minute=0, second=0)\n    if p == 'week':\n        d = dt - timedelta(days=dt.weekday())\n        return d.replace(hour=0, minute=0, second=0)\n    if p == 'day':\n        return dt.replace(hour=0, minute=0, second=0)\n    if p == 'hour':\n        return dt.replace(minute=0, second=0)\n    if p == 'minute':\n        return dt.replace(second=0)\n    return dt\n\n\ndef _datediff(part, a, b):\n    \"\"\"Redshift DATEDIFF: number of part boundaries crossed from a to b.\"\"\"\n    if part is None or a is None or b is None:\n        return None\n    p = _part(part)\n    x, _ = _parse(a)\n    y, _ = _parse(b)\n    if p == 'year':\n        return y.year - x.year\n    if p == 'quarter':\n        return (y.year - x.year) * 4 + ((y.month - 1) // 3 - (x.month - 1) // 3)\n    if p == 'month':\n        return (y.year - x.year) * 12 + (y.month - x.month)\n    if p == 'week':\n        return (_trunc(y, 'week') - _trunc(x, 'week')).days // 7\n    secs = (_trunc(y, p) - _trunc(x, p)).total_seconds()\n    return int(secs // {'day': 86400, 'hour': 3600, 'minute': 60, 'second': 1}[p])\n\n\ndef _date_trunc(part, t):\n    if part is None or t is None:\n        return None\n    dt, _ = _parse(t)\n    return _fmt(_trunc(dt, _part(part)), False)\n\n\ndef _date_part(part, t):\n    if part is None or t is None:\n        return None\n    p = _part(part)\n    dt, _ = _parse(t)\n    if p == 'dow':\n        return (dt.weekday() + 1) % 7  # Redshift: 0 = Sunday\n    if p == 'doy':\n        return dt.timetuple().tm_yday\n    if p == 'epoch':\n        return int((dt - datetime(1970, 1, 1)).total_seconds())\n    if p == 'week':\n        return dt.isocalendar()[1]\n    if p == 'quarter':\n        return (dt.month - 1) // 3 + 1\n    return getattr(dt, p)\n\n\ndef _register(con):\n    f = con.create_function\n    f('DATEADD', 3, _dateadd, deterministic=True)\n    f('DATE_ADD', 3, _dateadd, deterministic=True)\n    f('DATEDIFF', 3, _datediff, deterministic=True)\n    f('DATE_DIFF', 3, _datediff, deterministic=True)\n    f('DATE_TRUNC', 2, _date_trunc, deterministic=True)\n    f('DATE_PART', 2, _date_part, deterministic=True)\n    f('NVL', 2, lambda a, b: b if a is None else a, deterministic=True)\n    f('GETDATE', 0, lambda: datetime.now().strftime('%Y-%m-%d %H:%M:%S'))\n\n\ndef _run_query(con, q):\n    return con.execute(_translate(q))\n", "key": "data-interview-bootcamp-v1"}</script>
+<script>
+{
+const C = JSON.parse(document.getElementById('course').textContent);
+const DAYS = C.days, SEED = C.seed, PRACTICE = C.practice || {}, SQLCOMPAT = C.sqlcompat || '';
+const LESSONS = DAYS.flatMap(d => d.lessons.map(l => ({...l, day: d.id})));
+const KEY = C.key || 'data-interview-bootcamp-v1';
+let S = {done:{}, code:{}, passed:{}, quiz:{}, notes:{}, weak:{}, struggle:{}};
+try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
+for (const k of ['notes', 'weak', 'struggle']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
+const strug = id => (S.struggle[id] = S.struggle[id] || {hint: false, solution: false, fails: 0});
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+const statusEl = $('pystatus');
+
+/* ---------- Python runtime (Pyodide), loaded on first Run ---------- */
+const PYO = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+let pyP = null, sqliteP = null, pandasP = null;
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not download Python')); document.head.appendChild(s); }); }
+function timeout(p, ms, msg){ let t; return Promise.race([p, new Promise((_, rej) => { t = setTimeout(() => rej(new Error(msg)), ms); })]).finally(() => clearTimeout(t)); }
+function getPy(){
+  if (!pyP) {
+    const t0 = Date.now();
+    const tick = setInterval(() => { statusEl.textContent = `Loading Python, first time only: ${Math.round((Date.now() - t0) / 1000)}s (usually 10 to 40s)...`; }, 1000);
+    const load = loadScript(PYO + 'pyodide.js').then(() => window.loadPyodide({indexURL: PYO}));
+    pyP = timeout(load, 90000, 'Python took longer than 90 seconds to load. Check your connection and press Run again. If it keeps failing, run the course locally with serve.command (see the README), or use Hint and Solution.')
+      .then(py => { clearInterval(tick); statusEl.textContent = 'Python is ready.'; return py; })
+      .catch(err => { clearInterval(tick); pyP = null; statusEl.textContent = 'Python could not load. Press Run to try again; hints and solutions still work.'; throw err; });
+  }
+  return pyP;
+}
+async function withPkg(py, kind){
+  if (kind === 'sql') { if (!sqliteP) { statusEl.textContent = 'Loading SQLite...'; sqliteP = timeout(py.loadPackage('sqlite3'), 90000, 'SQLite took too long to load. Press Run to try again.').catch(e => { sqliteP = null; throw e; }).then(() => { statusEl.textContent = 'Python and SQLite are ready.'; }); } await sqliteP; }
+  if (kind === 'pd') { if (!pandasP) { statusEl.textContent = 'Loading pandas (first time only, about 20 seconds)...'; pandasP = timeout(py.loadPackage('pandas'), 120000, 'pandas took too long to load. Press Run to try again.').catch(e => { pandasP = null; throw e; }).then(() => { statusEl.textContent = 'Python and pandas are ready.'; }); } await pandasP; }
+}
+const HARNESS = `
+_res = []
+def check(label, got, want):
+    try:
+        ok = bool(got == want)
+    except Exception:
+        ok = False
+    _res.append({"label": label, "ok": ok, "got": repr(got)[:160], "want": repr(want)[:160]})
+`;
+const SQLRUN = `
+import sqlite3, json
+def _run(q):
+    con = sqlite3.connect(':memory:')
+    con.executescript(_seed)
+    _register(con)
+    cur = _run_query(con, q)
+    cols = [d[0] for d in cur.description] if cur.description else []
+    rows = [list(r) for r in cur.fetchall()]
+    return json.dumps({"cols": cols, "rows": rows})
+`;
+function cleanErr(e){
+  const msg = String(e && e.message || e);
+  const lines = msg.trim().split('\n').filter(l => !/File "<exec>"|pyodide|_pyodide|^Traceback|^\s+\^+\s*$/.test(l) || /line \d+/.test(l));
+  return lines.slice(-4).join('\n');
+}
+async function runPython(code, kind, tests){
+  const py = await getPy();
+  await withPkg(py, kind);
+  const out = [];
+  py.setStdout({batched: s => out.push(s)}); py.setStderr({batched: s => out.push(s)});
+  const ns = py.globals.get('dict')();
+  try {
+    await py.runPythonAsync(HARNESS, {globals: ns});
+    await py.runPythonAsync(code, {globals: ns});
+    let checks = null, testErr = null;
+    if (tests) {
+      try { await py.runPythonAsync(tests, {globals: ns}); }
+      catch (e) { testErr = cleanErr(e); }
+      checks = JSON.parse(py.runPython('import json\njson.dumps(_res)', {globals: ns}));
+    }
+    return {out: out.join('\n'), checks, testErr};
+  } finally { ns.destroy(); }
+}
+async function runSql(query){
+  const py = await getPy();
+  await withPkg(py, 'sql');
+  const ns = py.globals.get('dict')();
+  try {
+    ns.set('_seed', SEED); ns.set('_q', query);
+    await py.runPythonAsync(SQLCOMPAT, {globals: ns});
+    await py.runPythonAsync(SQLRUN, {globals: ns});
+    return JSON.parse(py.runPython('_run(_q)', {globals: ns}));
+  } finally { ns.destroy(); }
+}
+const norm = rows => rows.map(r => JSON.stringify(r.map(v => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v))).sort();
+function sameResult(a, b){
+  if (a.cols.length !== b.cols.length || a.rows.length !== b.rows.length) return false;
+  const x = norm(a.rows), y = norm(b.rows);
+  return x.every((v, i) => v === y[i]);
+}
+function tableHtml(r){
+  if (!r.cols.length) return '<p class="small">Query ran. No rows returned.</p>';
+  const rows = r.rows.slice(0, 50);
+  return `<div class="scroll"><table><thead><tr>${r.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(v => `<td class="mono">${v === null ? '<span class="small">NULL</span>' : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${r.rows.length > 50 ? `<p class="small">Showing 50 of ${r.rows.length} rows.</p>` : ''}`;
+}
+
+/* ---------- code editor (CodeMirror), plain textarea fallback ---------- */
+const CM_BASE = 'https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/';
+const EDITORS = {};
+let cmReady = false;
+(async () => {
+  try {
+    await loadScript(CM_BASE + 'codemirror.min.js');
+    for (const f of ['mode/python/python.min.js', 'mode/sql/sql.min.js', 'addon/edit/matchbrackets.min.js', 'addon/edit/closebrackets.min.js', 'addon/comment/comment.min.js']) await loadScript(CM_BASE + f);
+    cmReady = true;
+    upgradeEditors();
+  } catch (e) { /* keep plain textareas */ }
+})();
+function upgradeEditors(){
+  if (!cmReady || !window.CodeMirror) return;
+  document.querySelectorAll('.cell').forEach(el => {
+    const id = el.dataset.cell;
+    if (EDITORS[id] && document.body.contains(EDITORS[id].getWrapperElement())) return;
+    const ta = el.querySelector('textarea');
+    const c = current.cells.find(x => x.id === id);
+    const cm = window.CodeMirror.fromTextArea(ta, {
+      mode: c.kind === 'sql' ? 'text/x-sqlite' : 'python',
+      lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false, smartIndent: true,
+      matchBrackets: true, autoCloseBrackets: true, viewportMargin: Infinity, lineWrapping: false,
+      extraKeys: {
+        'Tab': ed => ed.somethingSelected() ? ed.indentSelection('add') : ed.replaceSelection('    ', 'end'),
+        'Shift-Tab': ed => ed.indentSelection('subtract'),
+        'Ctrl-Enter': () => act(el, 'run'), 'Cmd-Enter': () => act(el, 'run'),
+        'Ctrl-/': ed => ed.toggleComment({indent: true}), 'Cmd-/': ed => ed.toggleComment({indent: true})
+      }
+    });
+    cm.on('change', ed => { S.code[id] = ed.getValue(); save(); });
+    EDITORS[id] = cm;
+  });
+}
+const getCode = el => { const cm = EDITORS[el.dataset.cell]; return cm && document.body.contains(cm.getWrapperElement()) ? cm.getValue() : el.querySelector('textarea').value; };
+const setCode = (el, v) => { const cm = EDITORS[el.dataset.cell]; if (cm && document.body.contains(cm.getWrapperElement())) cm.setValue(v); else el.querySelector('textarea').value = v; };
+
+/* ---------- rendering ---------- */
+let current = null;
+function pct(){
+  const total = LESSONS.length, done = LESSONS.filter(l => S.done[l.id]).length;
+  const p = Math.round(done / total * 100);
+  $('pct').textContent = `${p}% · ${done} of ${total} lessons`;
+  $('bar').style.width = p + '%';
+  $('barwrap').setAttribute('aria-valuenow', p);
+}
+function renderDays(){
+  $('days').innerHTML = DAYS.map(d => {
+    const n = d.lessons.length, k = d.lessons.filter(l => S.done[l.id]).length;
+    const mins = d.lessons.reduce((a, l) => a + l.mins, 0);
+    return `<button type="button" class="day" data-day="${d.id}" aria-current="${current && current.day === d.id}"><b>${esc(d.title)}</b><span>${esc(d.theme)}</span><small>${k} of ${n} lessons · about ${Math.round(mins / 60 * 2) / 2} hours</small></button>`;
+  }).join('');
+}
+function renderNav(){
+  const day = DAYS.find(d => d.id === current.day);
+  $('goal').textContent = 'Goal: ' + day.goal;
+  $('nav').innerHTML = day.lessons.map(l => `<li class="${S.done[l.id] ? 'done' : ''}"><button type="button" data-go="${l.id}" aria-current="${l.id === current.id}"><span class="tick" aria-hidden="true">${S.done[l.id] ? '✓' : ''}</span><span><span class="t">${esc(l.title)}</span><span class="m">${l.mins} min${S.done[l.id] ? ' · done' : ''}</span></span></button></li>`).join('');
+}
+function exampleHtml(c){
+  if (c.examples && c.examples.length) {
+    return `<div class="example"><b>Example</b><pre>${c.examples.map(([call, out]) => `${esc(call)}\n<span class="arrow">→</span> ${esc(out)}`).join('\n\n')}</pre>${c.example_note ? `<p class="small">${esc(c.example_note)}</p>` : ''}</div>`;
+  }
+  if (c.example_output) {
+    return `<div class="example"><b>Expected output when you run the finished code</b><pre>${esc(c.example_output)}</pre></div>`;
+  }
+  if (c.expected) {
+    return `<div class="example"><b>Expected output</b>${tableHtml(c.expected)}<details><summary>See the practice data these queries run on</summary>${Object.entries(PRACTICE).map(([name, t]) => `<h4>${esc(name)}</h4>${tableHtml(t)}`).join('')}</details></div>`;
+  }
+  return '';
+}
+function cellHtml(c){
+  const kindName = {py: 'Python', pd: 'pandas', sql: 'SQL (Redshift)'}[c.kind];
+  const checkable = !!(c.tests || (c.kind === 'sql' && c.solution));
+  const code = S.code[c.id] ?? c.starter;
+  const rows = Math.max(6, Math.min(22, code.split('\n').length + 1));
+  return `<section class="cell" data-cell="${c.id}">
+    <header><span class="kind">${kindName}${S.passed[c.id] ? ' · <span class="ok">passed</span>' : ''}</span><b>${esc(c.title)}</b>${c.prompt ? `<p>${esc(c.prompt)}</p>` : ''}</header>
+    ${exampleHtml(c)}
+    <textarea spellcheck="false" autocapitalize="off" autocomplete="off" rows="${rows}" aria-label="${esc(c.title)} code"></textarea>
+    <div class="tools">
+      <button type="button" data-act="run">Run</button>
+      ${checkable ? '<button type="button" data-act="check">Check</button>' : ''}
+      ${c.hint ? '<button type="button" class="ghost" data-act="hint">Hint</button>' : ''}
+      ${c.solution ? '<button type="button" class="ghost" data-act="sol">Solution</button>' : ''}
+      <button type="button" class="ghost" data-act="reset">Reset</button>
+      <span class="key">Ctrl + Enter runs · Tab / Shift + Tab indents · Cmd + Z undoes · Cmd + / comments</span>
+    </div>
+    <div class="extra"></div>
+    <div class="out"></div>
+  </section>`;
+}
+function quizHtml(l){
+  if (!l.quiz.length) return '';
+  return `<section class="quiz"><h3>Quick check</h3>${l.quiz.map((q, i) => {
+    const key = l.id + ':' + i, picked = S.quiz[key];
+    return `<div class="q" data-q="${key}"><p>${esc(q.q)}</p><div class="opts">${q.options.map((o, j) => {
+      let cls = '';
+      if (picked !== undefined) { if (j === q.answer) cls = 'right'; else if (j === picked) cls = 'wrong'; }
+      return `<button type="button" class="${cls}" data-pick="${j}">${esc(o)}</button>`;
+    }).join('')}</div>${picked !== undefined ? `<p class="why">${picked === q.answer ? 'Correct. ' : 'Not quite. '}${esc(q.why)}</p>` : ''}</div>`;
+  }).join('')}</section>`;
+}
+function renderLesson(id){
+  current = LESSONS.find(l => l.id === id) || LESSONS[0];
+  const i = LESSONS.indexOf(current), next = LESSONS[i + 1], prev = LESSONS[i - 1];
+  const day = DAYS.find(d => d.id === current.day);
+  $('lesson').innerHTML = `<h2>${esc(current.title)}</h2>
+    <p class="meta">${esc(day.title)} · ${esc(day.theme)} · about ${current.mins} minutes</p>
+    ${current.body}
+    ${current.cells.map(cellHtml).join('')}
+    ${quizHtml(current)}
+    <section class="notes">
+      <h3>My notes</h3>
+      <p class="small">Built-in functions you didn't know, mistakes you made, anything to review later. Saved as you type.</p>
+      <textarea id="noteBox" aria-label="My notes for this lesson" placeholder="e.g. dict.get(k, 0) returns 0 when the key is missing. I forgot sorted() takes key=..."></textarea>
+      <label><input type="checkbox" id="weakBox"> Mark this lesson as a weak spot to review</label>
+      <span class="saved" id="noteSaved"></span>
+    </section>
+    <div class="finish">
+      <button type="button" data-act="done">${S.done[current.id] ? 'Done ✓ (click to undo)' : 'Mark lesson done'}</button>
+      ${next ? `<button type="button" class="ghost" data-go="${next.id}">Next: ${esc(next.title)}</button>` : ''}
+      ${!next || next.day !== current.day ? `<button type="button" class="ghost" data-go="review">End of ${esc(day.title)}: review my notes</button>` : ''}
+      ${prev ? `<button type="button" class="ghost" data-go="${prev.id}">Back</button>` : ''}
+    </div>`;
+  document.querySelectorAll('.cell').forEach(el => {
+    const c = current.cells.find(x => x.id === el.dataset.cell);
+    el.querySelector('textarea').value = S.code[c.id] ?? c.starter;
+  });
+  if (current.id === 'd3-mock') bindTimer();
+  upgradeEditors();
+  $('noteBox').value = S.notes[current.id] || '';
+  $('weakBox').checked = !!S.weak[current.id];
+  renderDays(); renderNav(); pct();
+}
+
+/* ---------- cell actions ---------- */
+async function act(cellEl, action){
+  const c = current.cells.find(x => x.id === cellEl.dataset.cell);
+  const out = cellEl.querySelector('.out'), extra = cellEl.querySelector('.extra');
+  const code = getCode(cellEl);
+  if (action === 'hint') { strug(c.id).hint = true; save(); extra.innerHTML = `<div class="reveal"><b>Hint.</b> ${esc(c.hint)}</div>`; return; }
+  if (action === 'sol') { strug(c.id).solution = true; save(); extra.innerHTML = `<div class="reveal"><b>Solution.</b> Read it, close it, then retype it from memory.<pre><code>${esc(c.solution)}</code></pre></div>`; return; }
+  if (action === 'reset') { setCode(cellEl, c.starter); delete S.code[c.id]; save(); out.innerHTML = ''; extra.innerHTML = ''; return; }
+  S.code[c.id] = code; save();
+  out.innerHTML = pyP ? '<p class="small">Running...</p>' : '<p class="small">Running... The first run downloads Python, so watch the status line at the top.</p>';
+  try {
+    if (c.kind === 'sql') {
+      const mine = await runSql(code);
+      let html = tableHtml(mine);
+      if (action === 'check') {
+        const want = await runSql(c.solution);
+        const ok = sameResult(mine, want);
+        html = `<p class="${ok ? 'ok' : 'bad'}">${ok ? 'Correct: your result matches the expected rows (any order).' : 'Not yet: your rows differ from the expected result.'}</p>` + html;
+        if (!ok) html += `<p class="small">Expected:</p>` + tableHtml(want);
+        if (ok) markPassed(c.id); else { strug(c.id).fails++; save(); }
+      }
+      out.innerHTML = html;
+    } else {
+      const r = await runPython(code, c.kind, action === 'check' ? c.tests : null);
+      let html = r.out ? `<pre>${esc(r.out)}</pre>` : (action === 'run' ? '<p class="small">Ran with no output. Add print() to see values.</p>' : '');
+      if (r.checks) {
+        const all = r.checks.length && r.checks.every(x => x.ok) && !r.testErr;
+        html = `<p class="${all ? 'ok' : 'bad'}">${all ? 'All checks passed.' : 'Some checks failed.'}</p><ul class="checks-list">${r.checks.map(x => `<li><span class="${x.ok ? 'ok' : 'bad'}">${x.ok ? 'Pass' : 'Fail'}</span> ${esc(x.label)}${x.ok ? '' : ` <span class="small">got ${esc(x.got)}, expected ${esc(x.want)}</span>`}</li>`).join('')}</ul>${r.testErr ? `<pre class="err">${esc(r.testErr)}</pre>` : ''}` + html;
+        if (all) markPassed(c.id); else { strug(c.id).fails++; save(); }
+      }
+      out.innerHTML = html;
+    }
+  } catch (e) {
+    out.innerHTML = `<pre class="err">${esc(cleanErr(e))}</pre>`;
+  }
+}
+function markPassed(id){
+  S.passed[id] = true;
+  const checkable = current.cells.filter(c => c.tests || (c.kind === 'sql' && c.solution));
+  if (checkable.length && checkable.every(c => S.passed[c.id])) S.done[current.id] = true;
+  save(); renderNav(); renderDays(); pct();
+  const btn = document.querySelector('.finish [data-act=done]');
+  if (btn && S.done[current.id]) btn.textContent = 'Done ✓ (click to undo)';
+  const k = document.querySelector(`.cell[data-cell="${id}"] .kind`);
+  if (k && !k.querySelector('.ok')) k.insertAdjacentHTML('beforeend', ' · <span class="ok">passed</span>');
+}
+
+/* ---------- mock timer ---------- */
+let tId = null, tLeft = 1500;
+function fmt(s){ const m = Math.floor(Math.abs(s) / 60), r = Math.abs(s) % 60; return (s < 0 ? '+' : '') + String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0'); }
+function bindTimer(){
+  const clock = $('tclock'), box = $('timer');
+  clock.textContent = fmt(tLeft);
+  $('tstart').onclick = () => {
+    if (tId) { clearInterval(tId); tId = null; $('tstart').textContent = 'Resume'; return; }
+    $('tstart').textContent = 'Pause';
+    tId = setInterval(() => { tLeft--; const cl = $('tclock'); if (!cl) { clearInterval(tId); tId = null; return; } cl.textContent = fmt(tLeft); $('timer').classList.toggle('up', tLeft <= 0); }, 1000);
+  };
+  $('treset').onclick = () => { clearInterval(tId); tId = null; tLeft = 1500; clock.textContent = fmt(tLeft); box.classList.remove('up'); $('tstart').textContent = 'Start 25 min'; };
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { location.hash = go.dataset.go; return; }
+  const dayBtn = e.target.closest('[data-day]');
+  if (dayBtn) { const d = DAYS.find(x => x.id === dayBtn.dataset.day); const first = d.lessons.find(l => !S.done[l.id]) || d.lessons[0]; location.hash = first.id; return; }
+  const a = e.target.closest('[data-act]');
+  if (a) {
+    if (a.dataset.act === 'done') { S.done[current.id] = !S.done[current.id]; save(); a.textContent = S.done[current.id] ? 'Done ✓ (click to undo)' : 'Mark lesson done'; renderNav(); renderDays(); pct(); return; }
+    const cell = a.closest('.cell'); if (cell) act(cell, a.dataset.act);
+    return;
+  }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { const qEl = pick.closest('[data-q]'); S.quiz[qEl.dataset.q] = Number(pick.dataset.pick); save(); const sec = document.querySelector('.quiz'); if (sec) sec.outerHTML = quizHtml(current); }
+});
+document.addEventListener('keydown', e => {
+  const ta = e.target.closest && e.target.closest('.cell textarea');
+  if (!ta || ta.closest('.CodeMirror')) return;
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); if (!document.execCommand('insertText', false, '    ')) { const s = ta.selectionStart, en = ta.selectionEnd; ta.setRangeText('    ', s, en, 'end'); } }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); act(ta.closest('.cell'), 'run'); }
+});
+document.addEventListener('input', e => { const ta = e.target.closest && e.target.closest('.cell textarea'); if (ta && !ta.closest('.CodeMirror')) { S.code[ta.closest('.cell').dataset.cell] = ta.value; save(); } });
+/* ---------- notes and review ---------- */
+let noteTimer = null;
+document.addEventListener('input', e => {
+  if (e.target.id === 'noteBox') {
+    const v = e.target.value;
+    if (v.trim()) S.notes[current.id] = v; else delete S.notes[current.id];
+    save(); clearTimeout(noteTimer); $('noteSaved').textContent = 'Saved.';
+    noteTimer = setTimeout(() => { const el = $('noteSaved'); if (el) el.textContent = ''; }, 1500);
+  }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'weakBox') { if (e.target.checked) S.weak[current.id] = true; else delete S.weak[current.id]; save(); }
+});
+function reviewData(dayId){
+  return LESSONS.filter(l => dayId === 'all' || l.day === dayId).map(l => {
+    const signals = [];
+    for (const c of l.cells) {
+      const t = S.struggle[c.id];
+      if (!t) continue;
+      const bits = [];
+      if (t.solution) bits.push('opened the solution');
+      else if (t.hint) bits.push('needed the hint');
+      if (t.fails) bits.push(`Check failed ${t.fails} time${t.fails > 1 ? 's' : ''}${S.passed[c.id] ? ' before passing' : ', not passed yet'}`);
+      if (bits.length) signals.push({title: c.title.replace(/^Exercise: /, ''), text: bits.join('; '), score: (t.solution ? 3 : t.hint ? 1 : 0) + Math.min(t.fails, 5)});
+    }
+    const missed = l.quiz.map((q, i) => ({q, p: S.quiz[l.id + ':' + i]})).filter(x => x.p !== undefined && x.p !== x.q.answer);
+    for (const m of missed) signals.push({title: 'Quiz', text: 'Missed: ' + m.q.q, score: 1});
+    const note = S.notes[l.id] || '';
+    const weak = !!S.weak[l.id];
+    const score = (weak ? 10 : 0) + signals.reduce((a, x) => a + x.score, 0);
+    return {l, note, weak, signals, score};
+  }).filter(x => x.note || x.weak || x.signals.length).sort((a, b) => b.score - a.score);
+}
+let rvDay = 'all';
+function renderReview(){
+  if (!current) current = LESSONS[0];
+  const items = reviewData(rvDay);
+  const all = reviewData('all');
+  const nNotes = all.filter(x => x.note).length, nWeak = all.filter(x => x.weak).length;
+  const nSol = Object.values(S.struggle).filter(t => t.solution).length;
+  const nFail = Object.values(S.struggle).reduce((a, t) => a + (t.fails || 0), 0);
+  $('lesson').innerHTML = `<h2>Review my notes</h2>
+    <p class="meta">Your notes, flagged weak spots, and where the exercises pushed back. Weakest first.</p>
+    <div class="rv-sum"><div><b>${nNotes}</b><span>lessons with notes</span></div><div><b>${nWeak}</b><span>flagged weak spots</span></div><div><b>${nSol}</b><span>solutions opened</span></div><div><b>${nFail}</b><span>failed checks</span></div></div>
+    <div class="rv-filter">${[['all', 'All days'], ...DAYS.map(d => [d.id, d.title])].map(([id, t]) => `<button type="button" data-rv="${id}" aria-pressed="${rvDay === id}">${esc(t)}</button>`).join('')}
+      <button type="button" id="copyNotes">Copy all notes</button></div>
+    <p class="savemsg" id="copyMsg" role="status"></p>
+    ${items.length ? items.map(x => `<div class="rv-item"><h3><button type="button" data-go="${x.l.id}">${esc(x.l.title)}</button><span class="tag">${esc(DAYS.find(d => d.id === x.l.day).title)}</span>${x.weak ? '<span class="tag weak">Weak spot</span>' : ''}</h3>
+      ${x.note ? `<div class="rv-note">${esc(x.note)}</div>` : ''}
+      ${x.signals.length ? `<ul>${x.signals.map(sg => `<li><b>${esc(sg.title)}:</b> ${esc(sg.text)}</li>`).join('')}</ul>` : ''}
+      <p class="small">Review tip: redo ${x.signals.length ? 'these exercises' : 'this lesson'} from a blank editor before reading your notes.</p></div>`).join('')
+      : `<p>Nothing here yet${rvDay === 'all' ? '' : ' for this day'}. As you study, write notes at the bottom of each lesson or flag a weak spot. Hints, solutions and failed checks show up here automatically.</p>`}`;
+  $('copyNotes').onclick = () => {
+    const text = reviewData('all').map(x => `## ${x.l.title} (${DAYS.find(d => d.id === x.l.day).title})${x.weak ? ' [weak spot]' : ''}\n${x.note ? x.note + '\n' : ''}${x.signals.map(sg => '- ' + sg.title + ': ' + sg.text).join('\n')}`).join('\n\n');
+    const m = $('copyMsg');
+    if (!text) { m.textContent = 'No notes to copy yet.'; return; }
+    navigator.clipboard.writeText(text).then(() => { m.textContent = 'Copied. Paste it anywhere, for example into your notes app.'; }, () => { m.textContent = 'Copy was blocked in this window. Run the course locally and try again.'; });
+  };
+  document.querySelectorAll('[data-rv]').forEach(b => b.onclick = () => { rvDay = b.dataset.rv; renderReview(); });
+  renderDays(); renderNav(); pct();
+}
+$('reviewBtn').addEventListener('click', () => { location.hash = 'review'; });
+
+/* ---------- export / import / clean up ---------- */
+const msg = t => { $('savemsg').textContent = t; };
+$('exportBtn').addEventListener('click', () => {
+  const data = JSON.stringify({app: 'data-interview-bootcamp', version: 1, exportedAt: new Date().toISOString(), progress: S}, null, 2);
+  try {
+    const url = URL.createObjectURL(new Blob([data], {type: 'application/json'}));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'bootcamp-progress-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    const done = LESSONS.filter(l => S.done[l.id]).length;
+    msg(`Exported ${done} finished lessons and your saved code. The file is in your Downloads folder.`);
+  } catch (e) { msg('Export did not work in this window. Run the course locally with serve.command and try again.'); }
+});
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const obj = JSON.parse(await f.text());
+    const p = obj && obj.app === 'data-interview-bootcamp' ? obj.progress : null;
+    if (!p || typeof p !== 'object' || typeof p.done !== 'object' || typeof p.code !== 'object') throw new Error('bad');
+    S = {done: p.done || {}, code: p.code || {}, passed: p.passed || {}, quiz: p.quiz || {}, notes: p.notes || {}, weak: p.weak || {}, struggle: p.struggle || {}};
+    save(); renderLesson(current.id);
+    msg(`Imported progress from ${f.name}: ${LESSONS.filter(l => S.done[l.id]).length} finished lessons.`);
+  } catch (err) { msg('That file is not a progress export from this course. Nothing was changed.'); }
+});
+let armTimer = null;
+$('resetBtn').addEventListener('click', () => {
+  const b = $('resetBtn');
+  if (!b.classList.contains('armed')) {
+    b.classList.add('armed'); b.textContent = 'Click again to erase all progress';
+    msg('This erases your finished lessons, saved code, quiz answers and notes. Export first if you want a backup.');
+    armTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = 'Clean up'; msg(''); }, 6000);
+    return;
+  }
+  clearTimeout(armTimer);
+  S = {done: {}, code: {}, passed: {}, quiz: {}, notes: {}, weak: {}, struggle: {}};
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  b.classList.remove('armed'); b.textContent = 'Clean up';
+  renderLesson(LESSONS[0].id); location.hash = LESSONS[0].id;
+  msg('All progress erased. You are starting fresh.');
+});
+function route(){
+  const h = location.hash.slice(1);
+  if (h === 'review') { renderReview(); document.querySelector('article').scrollIntoView({block: 'start'}); return; }
+  const target = LESSONS.find(l => l.id === h) || LESSONS.find(l => !S.done[l.id]) || LESSONS[0];
+  renderLesson(target.id);
+  if (h) document.querySelector('article').scrollIntoView({block: 'start'});
+}
+window.addEventListener('hashchange', route);
+route();
+}
+</script>
+</body>
+</html>
