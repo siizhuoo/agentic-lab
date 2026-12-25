@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Design 素材库</title>
+<meta name="claude:search" content="A personal design swipe file: website styles saved while browsing, each with its color palette, fonts with links, shapes and a small preview. Search by site, tag, font or color, copy hex values, CSS variables or a style brief, and add notes. Also called a moodboard, style library or inspiration gallery.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141414);--ink:light-dark(#111,#f3f3f3);--mute:light-dark(#5c5c5c,#a9a9a9);--line:light-dark(#dcdcdc,#383838);--soft:light-dark(#f2f2f2,#222)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans","PingFang SC","Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:0 14px;cursor:pointer}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding:28px max(4vw,16px) 20px;display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em}
+#q{height:44px;width:min(100%,340px);border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:0 14px;font-size:16px}
+#chips{display:flex;flex-wrap:wrap;gap:8px;padding:0 max(4vw,16px) 20px}
+#chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header><h1>Design 素材库</h1><input id="q" type="search" placeholder="Search site, tag, font, color, hex" aria-label="Search the library"></header>
+<div id="chips"></div>
+<style>
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:28px 20px;padding:0 max(4vw,16px) 64px}
+.card{display:block;width:100%;text-align:start;padding:0;border:0;background:none;border-radius:12px}
+.pv{height:230px;padding:22px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;border-radius:12px 12px 0 0;border:1px solid var(--line);border-bottom:0}
+.pv b{font-size:32px;line-height:1.08;display:block;overflow-wrap:anywhere}
+.pv div{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:14px}
+.pv span{padding:9px 16px}
+.strip{display:flex;height:56px;border-radius:0 0 12px 12px;overflow:hidden;border:1px solid var(--line);border-top:0}
+.strip i{flex:1}
+.cap{display:flex;justify-content:space-between;gap:12px;padding-top:10px}
+.cap strong{font-size:18px}.cap span,.sub{color:var(--mute);font-size:14px}
+#msg{padding:32px max(4vw,16px) 64px;max-width:62ch;color:var(--mute)}
+</style>
+<main><p id="msg">Loading your library…</p><div id="grid"></div></main>
+<style>
+dialog{width:min(880px,100vw - 24px);max-height:92dvh;padding:0;border:0;border-radius:14px;background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#000a}
+#d .pv{border:0;border-radius:0;height:260px}#d .pv b{font-size:clamp(32px,6vw,48px)}
+.in{padding:24px;display:grid;gap:26px}
+.in h2{font-size:30px;line-height:1.1}.in h3{font-size:17px;margin-bottom:10px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sw button{padding:0;overflow:hidden;text-align:start;height:auto}
+.sw i{display:block;height:76px;border-bottom:1px solid var(--line)}
+.sw span{display:block;padding:8px 10px;font-size:14px;line-height:1.35}.sw small{font-size:13px;color:var(--mute);display:block}
+.in ul{margin:0;padding-left:20px}.in li{margin:4px 0;max-width:66ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+dl{margin:0;display:grid;grid-template-columns:110px minmax(0,1fr);gap:6px 14px}dt{color:var(--mute)}dd{margin:0;overflow-wrap:anywhere}
+.fr{padding:14px 0;border-top:1px solid var(--line)}.spec{font-size:28px;line-height:1.25;margin:6px 0;overflow-wrap:anywhere}
+textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;background:var(--soft);padding:12px;font-size:16px}
+#toast{position:fixed;bottom:20px;left:50%;translate:-50% 0;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;border:0;margin:0;inset-block-start:auto}
+</style>
+<dialog id="d" aria-label="Saved style"></dialog>
+<div id="toast" popover="manual" role="status"></div>
+<script>{
+const $=i=>document.getElementById(i),HEX=/^#[0-9a-f]{6}$/i,hx=(c,f)=>HEX.test(c)?c:f;
+let all=[],tag='',db=null,open=null;
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a in e?e[a]=p[a]:e.setAttribute(a,p[a]);e.append(...k);return e};
+const arr=x=>Array.isArray(x)?x:[],pal=s=>arr(s.palette).filter(c=>c&&HEX.test(c.hex));
+function family(h){const [r,g,b]=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255),M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m,l=(M+m)/2;
+  if(l>.97)return'white';if(l<.08)return'black';if(d<.06)return'gray';
+  let a=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4;a=(a*60+360)%360;
+  return a<15||a>=345?'red':a<45?(l<.4?'brown':'orange'):a<70?'yellow':a<165?'green':a<200?'teal':a<250?'blue':a<295?'purple':'pink'}
+const lum=h=>{const v=[1,3,5].map(i=>{const c=parseInt(h.slice(i,i+2),16)/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4});return .2126*v[0]+.7152*v[1]+.0722*v[2]};
+const ratio=(a,b)=>{const x=lum(a),y=lum(b);return((Math.max(x,y)+.05)/(Math.min(x,y)+.05)).toFixed(1)};
+let tt;function toast(m){const t=$('toast');t.textContent=m;try{t.hidePopover()}catch{}t.showPopover();clearTimeout(tt);tt=setTimeout(()=>{try{t.hidePopover()}catch{}},1600)}
+const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);toast(m)}catch{toast('Copy was blocked')}};
+const fonts=new Set;function font(n){if(typeof n!=='string'||!/^[A-Za-z0-9 ]{2,40}$/.test(n)||fonts.has(n))return;fonts.add(n);document.head.append(el('link',{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family='+n.replace(/ /g,'+')+':wght@400;700&display=swap'}))}
+function preview(s){const p=s.preview||{},t=s.type||{},r=s.radius||{},bg=hx(p.bg,'#ffffff'),ink=hx(p.ink,'#111111'),ac=hx(p.accent,'#111111');font(t.googleFont);
+  const fam=(t.googleFont?`"${String(t.googleFont).replace(/[^\w ]/g,'')}",`:'')+'system-ui,sans-serif';
+  const h=el('b',{textContent:s.headline||s.name}),b=el('span',{textContent:'Primary'}),c=el('span',{textContent:'Secondary'}),v=el('div',{className:'pv'},h,el('div',{},b,c));
+  v.style.backgroundColor=bg;const g=String(s.gradient||'');if(/^(linear|radial|conic)-gradient\(/.test(g)&&!/url|image|;/i.test(g))v.style.backgroundImage=g;
+  v.style.color=ink;v.style.fontFamily=fam;h.style.fontWeight=t.weight||700;h.style.letterSpacing=t.tracking||'normal';
+  b.style.cssText=`background:${ac};color:${hx(p.onAccent,'#ffffff')}`;c.style.cssText=`background:${hx(p.surface,'#ffffff')};color:${ink}`;
+  b.style.borderRadius=c.style.borderRadius=r.button||'8px';return v}
+const css=s=>':root {\n'+pal(s).map(c=>`  --${String(c.token||'color').replace(/[^\w-]/g,'-')}: ${c.hex};`).join('\n')+`\n  --radius-button: ${s.radius?.button||'0'};\n  --radius-card: ${s.radius?.card||'0'};\n}`;
+const brief=s=>`Use this visual style as inspiration (from ${s.name}, ${s.url}). Do not copy its logo, text or images.\nMood: ${s.vibe||''}\nColors: ${pal(s).map(c=>`${c.hex} ${c.token} (${c.use})`).join('; ')}\nType: ${s.type?.display||''}; body ${s.type?.body||''}${arr(s.fonts).map(f=>`\nFont: ${f.name} (${f.role}); ${f.license}${f.google&&f.google!==f.name?`; free stand-in: ${f.google}`:''}`).join('')}\nShape: buttons ${s.radius?.button||''}, cards ${s.radius?.card||''}; ${s.shadow||''}\nWhat makes it work: ${arr(s.why).join(' ')}${s.note?'\nMy note: '+s.note:''}`;
+const text=s=>[s.name,s.url,s.vibe,s.note,...arr(s.tags),...arr(s.fonts).flatMap(f=>[f.name,f.google]),...pal(s).flatMap(c=>[c.hex,c.token,family(c.hex)])].join(' ').toLowerCase();
+function draw(){const q=$('q').value.trim().toLowerCase(),tags=[...new Set(all.flatMap(s=>arr(s.tags)))].sort();
+  if(!tags.includes(tag))tag='';
+  $('chips').replaceChildren(...(tags.length?['',...tags]:[]).map(t=>{const b=el('button',{textContent:t||'All'});b.setAttribute('aria-pressed',t===tag);b.onclick=()=>{tag=t;draw()};return b}));
+  const list=all.filter(s=>(!tag||arr(s.tags).includes(tag))&&q.split(/\s+/).every(w=>text(s).includes(w)));
+  $('grid').replaceChildren(...list.map(s=>{const st=el('div',{className:'strip'},...pal(s).map(c=>{const i=el('i');i.style.background=c.hex;return i}));
+    const b=el('button',{className:'card'},preview(s),st,el('div',{className:'cap'},el('strong',{textContent:s.name}),el('span',{textContent:s.savedAt||''})),el('div',{className:'sub',textContent:s.vibe||''}));b.onclick=()=>show(s.id);return b}));
+  $('msg').hidden=list.length>0;$('msg').textContent=all.length?'Nothing matches that search.':'Your library is empty. On a site you like, ask Claude to save its style to your 素材库.'}
+function fontRow(f){const ok=typeof f.google==='string'&&/^[A-Za-z0-9 ]{2,40}$/.test(f.google),same=ok&&f.google===f.name;if(ok)font(f.google);
+  const sp=el('div',{className:'spec',textContent:'Aa Bb Gg 0123 The quick brown fox'});if(ok)sp.style.fontFamily=`"${f.google}",sans-serif`;
+  const k=[el('strong',{textContent:f.name||''}),el('div',{className:'sub',textContent:[f.role,f.weights].filter(Boolean).join(', ')})];
+  if(ok)k.push(sp);if(ok&&!same)k.push(el('div',{className:'sub',textContent:'Shown in '+f.google+', a free stand-in'}));
+  k.push(el('div',{className:'sub',textContent:f.license||''}));
+  if(/^https:\/\//.test(f.url)){const a=el('a',{href:f.url,textContent:'Get '+f.name,target:'_blank',rel:'noopener'});a.style.color='inherit';k.push(a)}
+  return el('div',{className:'fr'},...k)}
+function show(id){const s=all.find(x=>x.id===id);if(!s)return;open=id;const p=s.preview||{},t=s.type||{};
+  const sw=el('div',{className:'sw'},...pal(s).map(c=>{const i=el('i');i.style.background=c.hex;const b=el('button',{title:'Copy '+c.hex},i,el('span',{},el('strong',{textContent:c.hex}),el('small',{textContent:c.token||''}),el('small',{textContent:c.use||''})));b.onclick=()=>copy(c.hex,'Copied '+c.hex);return b}));
+  const note=el('textarea',{id:'note',value:s.note||'',placeholder:'What do you want to borrow from this?'});note.setAttribute('aria-label','My note');
+  note.onchange=async()=>{try{await db.doc('styles/'+id).update({note:note.value});toast('Note saved')}catch{toast('Note could not be saved')}};
+  const btn=(l,f)=>{const b=el('button',{textContent:l});b.onclick=f;return b};let sure=0;
+  const del=btn('Delete',async()=>{if(!sure){sure=1;del.textContent='Delete for good?';return}try{await db.doc('styles/'+id).delete();$('d').close();toast('Deleted')}catch{toast('Could not delete')}});
+  const rows=[['Display',t.display],['Body',t.body],['Buttons',s.radius?.button],['Cards',s.radius?.card],['Depth',s.shadow],
+    ['Seen on',arr(s.pages).join(', ')],['Contrast',HEX.test(p.ink)&&HEX.test(p.bg)&&HEX.test(p.accent)&&HEX.test(p.onAccent)?`Text on background ${ratio(p.ink,p.bg)}:1, label on accent ${ratio(p.onAccent,p.accent)}:1 (4.5:1 is the usual minimum)`:'']].filter(r=>r[1]);
+  const link=/^https:\/\//.test(s.url)?el('a',{href:s.url,textContent:s.url,target:'_blank',rel:'noopener'}):el('span',{textContent:s.url||''});link.style.color='inherit';
+  $('d').replaceChildren(preview(s),el('div',{className:'in'},el('div',{},el('h2',{textContent:s.name}),el('p',{textContent:s.vibe||''}),link),
+    el('div',{className:'row'},btn('Copy style brief',()=>copy(brief(s),'Brief copied')),btn('Copy CSS variables',()=>copy(css(s),'CSS copied')),btn('Close',()=>$('d').close())),
+    el('section',{},el('h3',{textContent:'Palette'}),sw),
+    el('section',{},el('h3',{textContent:'Why it works'}),el('ul',{},...arr(s.why).map(w=>el('li',{textContent:w})))),
+    el('section',{},el('h3',{textContent:'Type and shape'}),el('dl',{},...rows.flatMap(r=>[el('dt',{textContent:r[0]}),el('dd',{textContent:r[1]})]))),
+    ...(arr(s.fonts).length?[el('section',{},el('h3',{textContent:'Fonts'}),...arr(s.fonts).map(fontRow))]:[]),
+    el('section',{},el('h3',{textContent:'My note'}),note),el('div',{className:'row'},del)));
+  if(!$('d').open)$('d').showModal();$('d').scrollTop=0}
+$('q').oninput=draw;
+(async()=>{const fail=()=>{$('msg').hidden=false;$('msg').textContent='The library could not load. Open this page on claude.ai while signed in.'};const timer=setTimeout(fail,10000);
+  try{db=await window.claude?.use('db');if(!db){clearTimeout(timer);return fail()}
+    db.collection('styles').onSnapshot(sn=>{clearTimeout(timer);all=sn.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.savedAt||'').localeCompare(String(a.savedAt||'')));draw()},()=>{clearTimeout(timer);fail()})
+  }catch{clearTimeout(timer);fail()}})();
+}</script></body></html>
